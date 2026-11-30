@@ -26,7 +26,7 @@
 | Created         | 2026-11-30                                                                  |
 | Last updated    | 2026-11-30                                                                  |
 | Epic / Parent   | D&D Session Scheduler, activity "Import WhatsApp availability"              |
-| Arc42 reference | None yet (arc42 docs are empty placeholders); see 9.3                       |
+| Arc42 reference | `docs/architecture/`; see 9.3                                               |
 
 ### 1.1 Problem Statement
 
@@ -39,7 +39,7 @@ The DM pastes the group chat text. The app reads each player's availability from
 ### 1.3 Non-Goals
 
 - Connecting to WhatsApp directly. The DM pastes text and that is all.
-- Comparing players or ranking dates (stories 006-008).
+- Comparing players or ranking dates, and the Datumprikker poll (stories 006-014).
 - Replying to players or asking them to clarify.
 - Guaranteeing a perfect reading. The app proposes and the DM is the final check (story 005).
 - Recording why a player is unavailable.
@@ -95,6 +95,7 @@ Each date has two blocks: **day** (13:00-17:00) and **night** (19:00-23:00). Ava
 | FR-020 | The system shall never change a DM correction or hand-added statement on a re-paste. A correction is replaced only by a newer message from the same player about the same date and block, and the system shall tell the DM when that happens. | Must | US-005 |
 | FR-021 | The system shall read availability statements written in English and Dutch.                                                                                                   | Must     | US-003                 |
 | FR-022 | When the roster changes (spec 001), the system shall re-match flagged messages whose sender now matches exactly one roster player, assign them to that player and read them. It shall not re-match messages flagged for an unreadable time, or messages the DM dismissed. The check also runs when the app is opened. | Must | US-004, US-005 |
+| FR-023 | The system shall let the DM dismiss an unresolved note, and start adding a statement by hand for the note's player. Dismissing a note changes no dates.                      | Must     | US-005                 |
 
 ## 4. Acceptance Scenarios
 
@@ -267,6 +268,17 @@ Then Joe's messages are assigned to him
   And no message flagged for an unreadable time or dismissed by the DM is changed
 ```
 
+### SC-023: Deal with an unresolved note (FR-023)
+
+```gherkin
+Given Thorin has an unresolved note "I might get another office day"
+When the DM chooses to add a statement by hand
+Then the add-statement form for Thorin opens
+  And the note stays until the DM dismisses it
+When the DM dismisses the note
+Then the note is gone and none of Thorin's dates change
+```
+
 ## 5. Domain Model
 
 This model builds on the Roster and Player entities from spec 001.
@@ -345,6 +357,7 @@ One of three shapes:
 - **No time of day means both blocks** (FR-018).
 - **Latest statement wins**: for one player, date and block, the Statement with the latest `effectiveAt` decides the status. A correction keeps its original message's time, and a hand-added statement uses the moment the DM added it.
 - **Corrections persist**: a re-paste never changes corrected or manual statements. Only a newer message about the same player, date and block replaces them, and the DM is told.
+- **Per party**: a message, statement or note belongs to the open party only. Importing, matching, re-matching and corrections never read or change another party's data (spec 001 FR-018).
 - **No double import**: a message that was already imported is never added twice.
 - **Unmatched stays flagged until resolved or re-matched**: an unmatched message stays flagged until the DM assigns or dismisses it, or until a roster change makes its sender match exactly one roster player (FR-022). Messages whose time could not be read (EC-4) are never re-matched automatically.
 
@@ -377,7 +390,7 @@ One of three shapes:
 
 | ID      | Criterion                                                                                                                       |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| SUC-001 | All acceptance scenarios (SC-001 to SC-022) pass.                                                                               |
+| SUC-001 | All acceptance scenarios (SC-001 to SC-023) pass.                                                                               |
 | SUC-002 | On a sample of the DM's real chat, at least 70% of availability messages are read correctly without a hand correction.          |
 | SUC-003 | 100% of pasted messages end up as a statement, a note, a flag or ignored chatter, and none are silently lost.                   |
 | SUC-004 | After closing and reopening the browser, 100% of imported availability and corrections are unchanged.                           |
@@ -386,8 +399,8 @@ One of three shapes:
 
 ### 9.1 Dependencies
 
-- Spec 001 (Player Roster): the Roster and Players that messages are matched to.
-- Stories 006 and 007 (calendar and ranking) will need a rule for how tentative blocks count.
+- Spec 001 (Player Roster): the Roster and Players that messages are matched to. Parties (spec 001 FR-015) keep availability separate: everything in this spec applies to the open party only, and each party has its own imported messages, statements and notes.
+- Stories 006 and 007 (ranked candidate dates and choosing dates for the poll) will need a rule for how tentative blocks count.
 
 ### 9.2 Constraints
 
@@ -399,15 +412,15 @@ One of three shapes:
 
 ### 9.3 Architecture References
 
-The arc42 documents are empty placeholders, so nothing constrains this feature yet.
+The architecture documents in `docs/architecture/` describe how this feature is built.
 
-| Arc42 Section                    | Relevance to This Feature                                                           |
-| -------------------------------- | ----------------------------------------------------------------------------------- |
-| 3. Context & Scope               | To record: no outside services, the pasted chat is the only input                   |
-| 5. Building Block View           | To record: the chat reader and the statement store                                  |
-| 8. Crosscutting Concepts         | To record: the reading rules and supported languages                                |
-| 9. Architecture Decisions (ADRs) | To record: the decision to read chats on the device only                            |
-| 10. Quality Requirements         | To record: the 70% reading target (SUC-002)                                         |
+| Arc42 Section                                                                           | Relevance to This Feature                                          |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [3. System Scope and Context](../architecture/03-system-scope-and-context.md)           | No outside services, the pasted chat is the only input             |
+| [5. Building Block View](../architecture/05-building-block-view.md)                     | The chat parser, the reader and the statement store                |
+| [8. Cross-cutting Concepts](../architecture/08-cross-cutting-concepts.md)               | The reading rules, planning window and supported languages         |
+| [9. Architecture Decisions](../architecture/09-architecture-decisions.md)               | The decisions to read chats on the device only, with a rule-based reader |
+| [10. Quality Requirements](../architecture/10-quality-requirements.md)                  | The 70% reading target (SUC-002)                                   |
 
 ## 10. Open Questions
 
@@ -428,7 +441,7 @@ The arc42 documents are empty placeholders, so nothing constrains this feature y
   - [x] Domain rules and invariants are listed
   - [x] Edge cases cover failure modes, not just happy paths
   - [x] Non-functional requirements are specific and measurable
-  - [ ] Arc42 references point to the right sections (arc42 docs are still empty placeholders)
+  - [x] Arc42 references point to the right sections
   - [x] No more than 3 [NEEDS CLARIFICATION] markers remain
   - [x] Open questions are assigned and have a resolution path
 -->

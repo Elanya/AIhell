@@ -4,23 +4,25 @@
 
 The D&D Session Scheduler helps a Dungeon Master (DM) turn the availability chatter in a WhatsApp group into a confirmed session date, without manual spreadsheet work. It is a single-user, browser-only app: the DM pastes chat text, the app reads it, and the DM checks and corrects the result.
 
-Source: [story map](../product/story-map.md) (stories 001-010). Two specs cover the implemented part.
+Source: [story map](../product/story-map.md) (stories 001-015). Two specs cover the implemented part. The remaining stories follow a decision to use Datumprikker.nl for the group vote through copy-paste in both directions: no API, no backend, and nothing leaves the device except what the DM copies out by hand.
 
 | Activity                      | Stories  | Spec                                                          | Status                    |
 | ----------------------------- | -------- | ------------------------------------------------------------- | ------------------------- |
-| Manage the player roster      | 001, 002 | [001 Player Roster](../specs/001-player-roster.md)            | Draft spec, implemented   |
+| Manage the player roster (incl. several parties) | 001, 002, 015 | [001 Player Roster](../specs/001-player-roster.md)  | Draft spec, implemented   |
 | Import WhatsApp availability  | 003-005  | [002 WhatsApp Availability Import](../specs/002-whatsapp-availability-import.md) | Draft spec, implemented |
-| Compare availability          | 006-008  | None yet                                                      | Not specified, no code    |
-| Pick and announce the date    | 009-010  | None yet                                                      | Not specified, no code    |
+| Prepare the Datumprikker poll | 006-008  | None yet                                                      | Planned, no spec, no code |
+| Read the poll results         | 009-012  | None yet                                                      | Planned, no spec, no code |
+| Pick and announce the date    | 013-014  | None yet                                                      | Planned, no spec, no code |
 
 Key functions in the current build:
 
-- **Roster**: add and remove players (max 10), mark each essential or optional, set how many players may be missing, and see the minimum players required.
+- **Parties**: keep up to 10 parties, each with its own name, roster, allowed-missing number and imported availability. Create, rename, switch and delete; the open party is remembered.
+- **Roster**: add and remove players (max 10 per party), mark each essential or optional (a player who has bribed the DM with beer counts as essential), set how many players may be missing, and see the minimum players required.
 - **Import**: paste WhatsApp chat text (max 2,000 messages), split it into messages, match senders to roster players, and read availability statements in English and Dutch (specific dates, ranges, recurring weekdays, day/night blocks, tentative wording) within a 6-month planning window.
-- **Review and correct**: see what was extracted per player, resolve unmatched senders, and edit, delete or add statements by hand. Corrections survive a re-paste.
-- **Persistence**: roster and availability are kept on the device between sessions.
+- **Review and correct**: see what was extracted per player, resolve unmatched senders, dismiss unresolved notes, and edit, delete or add statements by hand. Corrections survive a re-paste.
+- **Persistence**: parties, rosters and availability are kept on the device between sessions.
 
-Not yet built: calendar, ranking, non-repliers, date selection and announcement (stories 006-010).
+Planned, not built (stories 006-014): rank candidate dates by attendance, choose which dates and blocks go into the poll, and copy ready-made poll text for Datumprikker (006-008); paste the results copied from Datumprikker, show votes per player, list non-repliers and allow manual fixes (009-012); select the session date, check it is playable, and generate an announcement to paste into WhatsApp (013-014). These will need their own specs before any code.
 
 ## Quality Goals
 

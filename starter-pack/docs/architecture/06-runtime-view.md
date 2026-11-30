@@ -1,22 +1,31 @@
 # 6. Runtime View
 
-All scenarios run in the browser, in one page, with no network calls. `main.js` holds the state (`roster`, `avail`), and every change ends in a full re-render of the page. See the [Building Block View](05-building-block-view.md) for the modules and specs `../specs/001-player-roster.md` and `../specs/002-whatsapp-availability-import.md` for the requirements.
+All scenarios run in the browser, in one page, with no network calls. `main.js` holds the state (`parties`, plus `roster` and `avail` of the open party), and every change ends in a full re-render of the page. See the [Building Block View](05-building-block-view.md) for the modules and specs `../specs/001-player-roster.md` and `../specs/002-whatsapp-availability-import.md` for the requirements.
+
+Storage keys used below: `dnd-scheduler.parties` (list of parties and the open one), `dnd-scheduler.roster.<partyId>` (`rosterKey`) and `dnd-scheduler.availability.<partyId>` (`availabilityKey`).
 
 ## Scenario 1: Start-up and loading
 
-On page load `main.js` reads both stores, validates them, brings availability in step with the roster, and renders.
+On page load `main.js` first loads the list of parties, then loads the roster and availability of the open party, validates them, brings availability in step with the roster, and renders.
 
 ```mermaid
 sequenceDiagram
     participant M as main.js
+    participant P as parties.js
     participant R as roster.js
     participant A as availability.js
     participant S as localStorage
-    M->>R: loadRoster(storage)
-    R->>S: getItem(roster key)
+    M->>P: loadParties(storage)
+    P->>S: getItem("dnd-scheduler.parties")
+    opt no usable party list
+        P->>S: move old roster and availability keys into the first party, remove old keys
+    end
+    P-->>M: parties + open party (+ error if unreadable or invalid)
+    M->>P: saveParties
+    Note over M: loadActive() for the open party
+    M->>R: loadRoster(storage, rosterKey(id))
     R-->>M: roster (+ error if unreadable or invalid)
-    M->>A: loadAvailability(storage)
-    A->>S: getItem("dnd-scheduler.availability")
+    M->>A: loadAvailability(storage, availabilityKey(id))
     A-->>M: state (+ error if unreadable or invalid)
     M->>A: reconcile(state, roster)
     M->>A: rematch(state, roster)
@@ -25,8 +34,19 @@ sequenceDiagram
     M->>M: render()
 ```
 
-- Invalid or unreadable data gives an empty state plus an error message; it is not repaired.
+- Migration: when there is no valid party list, `loadParties` creates one party, "The party". Data saved before parties existed (keys `dnd-scheduler.roster` and `dnd-scheduler.availability`) is copied to that party's keys and the old keys are removed. A first run has nothing to move and starts empty.
+- Invalid or unreadable data gives an empty state plus an error message; it is not repaired. An unreadable party list gives one fresh party and a message.
 - If browser storage is blocked, `getStorage()` falls back to a stub whose calls throw, so loading reports an error and saving fails softly.
+
+## Scenario 1b: Creating or switching a party
+
+1. The DM picks another party in the party bar, or opens "New party", enters a name and submits. `main.js` calls `switchParty` or `createParty`, and `commitParties` applies the result.
+2. On a validation error (empty or duplicate name, longer than 50 characters, more than 10 parties) the message is shown and nothing changes.
+3. Otherwise `commitParties` stores the new list with `saveParties`. A new party becomes the open party.
+4. If the open party changed, `resetUi()` in `availability-ui.js` clears everything typed or open for the old party, and `loadActive()` loads the roster and availability of the new party as in Scenario 1 (reload, `reconcile`, `rematch`). A new party has no stored data and starts empty.
+5. The page re-renders.
+
+Rename uses `renameParty` through the same path and does not reload any data. Delete asks for a `window.confirm`, then `deleteParty` refuses to remove the only party; otherwise `deletePartyData` removes that party's roster and availability keys, and the first remaining party opens if the deleted one was open.
 
 ## Scenario 2: Adding a player
 
@@ -34,7 +54,7 @@ sequenceDiagram
 2. On a validation error, `commit()` shows the message and the roster is unchanged.
 3. Otherwise `commit()` stores the new roster, calls `saveRoster`, and shows a warning if saving fails.
 4. `commit()` then calls `syncAvailability`, which runs `reconcile` and `rematch`. Flagged messages whose sender now matches exactly one player are assigned and read, and the DM is told through notices.
-5. If availability changed it is saved, then the page re-renders.
+5. If availability changed it is saved under the open party's availability key, then the page re-renders. The roster is saved under the open party's roster key.
 
 ## Scenario 3: Importing a chat
 
@@ -61,7 +81,7 @@ sequenceDiagram
     end
     A-->>U: new state + summary
     U->>M: apply(state)
-    M->>S: saveAvailability
+    M->>S: saveAvailability(availabilityKey(open party))
     M->>M: render()
 ```
 
@@ -74,11 +94,13 @@ sequenceDiagram
 1. The DM opens the editor on a statement in `availability-ui.js` and submits it.
 2. `updateStatement` runs `validateFields` (status, blocks, coverage, and at least one date inside the planning window of today up to 6 months ahead). On error the message is shown and the state is unchanged.
 3. On success the statement's fields change, and a `read` statement becomes `corrected`. It keeps the original message time.
-4. `apply()` in `main.js` saves and re-renders.
+4. `applyAvailability()` in `main.js` saves under the open party's availability key and re-renders.
 5. When several statements cover the same date and block, the newest `effectiveAt` wins, then the latest paste order (`winners`, `supersededIds`).
 6. A later imported message replaces a correction only for the same player, date and block, and the DM is told through a notice.
 
 Delete and hand-added statements follow the same path (`deleteStatement`, `addManualStatement`).
+
+An unresolved note offers two actions: dismiss it (`deleteNote`, the note is removed and saved) or turn it into a hand-added statement, which opens that player's add-by-hand form (`addManualStatement`).
 
 ## Scenario 5: Removing and re-adding a player
 
@@ -109,10 +131,12 @@ sequenceDiagram
 
 | Case | Handling |
 |---|---|
-| Stored data invalid or unreadable | Empty state plus an error message (roster and availability separately). |
-| Save fails (storage blocked or full) | `saveRoster` or `saveAvailability` returns false. The page shows a warning that changes are lost on close. |
+| Stored data invalid or unreadable | Empty state plus an error message (party list, roster and availability separately). |
+| Invalid party action (empty or duplicate name, over 10 parties, deleting the only party) | Error message is shown and the party list is unchanged. |
+| Save fails (storage blocked or full) | `saveParties`, `saveRoster` or `saveAvailability` returns false. The page shows a warning that changes are lost on close. |
 | Pasted text cannot be parsed | `importChat` returns an error. Nothing is imported. |
 | Sender matches no player, or several | Message is flagged. The DM can assign it to a player or dismiss it (`assignMessage`, `dismissMessage`). |
 | Message time unreadable | Flagged, even if the sender matches. |
+| Unresolved note not useful | The DM dismisses it (`deleteNote`) or enters the statement by hand. |
 | Invalid correction | `validateFields` error is shown and the state is unchanged. |
 | Two tabs open | They share one localStorage and the last save wins (spec 001 EC-5). Not detected by the app. |

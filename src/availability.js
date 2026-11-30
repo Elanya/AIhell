@@ -180,7 +180,7 @@ export function validateFields(fields, now = new Date()) {
   const c = fields.coverage
   if (c.type === 'dates') {
     if (!Array.isArray(c.dates) || c.dates.length === 0 || !c.dates.every(isISODate)) {
-      return 'Enter dates as YYYY-MM-DD, separated by commas.'
+      return 'Enter dates as dd-mm-yyyy, separated by commas.'
     }
   } else if (c.type === 'range') {
     if (!isISODate(c.from) || !isISODate(c.to) || c.to < c.from) return 'Enter a valid date range.'
@@ -221,6 +221,13 @@ export function addManualStatement(state, playerId, fields, now = new Date()) {
     id: newId(), player: playerId, message: null, status: fields.status, blocks: fields.blocks,
     coverage: fields.coverage, effectiveAt: now.toISOString(), origin: 'manual', seq: ++next.seq,
   })
+  return { state: next }
+}
+
+// FR-023: the DM can remove an unresolved note once they have dealt with it.
+export function deleteNote(state, id) {
+  const next = clone(state)
+  next.notes = next.notes.filter((n) => n.id !== id)
   return { state: next }
 }
 
@@ -280,10 +287,13 @@ function isValid(d) {
   )
 }
 
-export function loadAvailability(storage) {
+// Each party keeps its availability under its own key. STORAGE_KEY alone is the pre-parties key.
+export const availabilityKey = (partyId) => `${STORAGE_KEY}.${partyId}`
+
+export function loadAvailability(storage, key = STORAGE_KEY) {
   let raw
   try {
-    raw = storage.getItem(STORAGE_KEY)
+    raw = storage.getItem(key)
   } catch {
     return { state: emptyState(), error: 'Saved availability could not be read. Starting empty.' }
   }
@@ -297,9 +307,9 @@ export function loadAvailability(storage) {
   return { state: emptyState(), error: 'Saved availability was unreadable. Starting empty.' }
 }
 
-export function saveAvailability(storage, state) {
+export function saveAvailability(storage, state, key = STORAGE_KEY) {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(state))
+    storage.setItem(key, JSON.stringify(state))
     return true
   } catch {
     return false

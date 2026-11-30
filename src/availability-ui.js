@@ -1,13 +1,22 @@
 // UI for spec 002: paste a chat, review what was understood, fix misreads.
 
 import {
-  addManualStatement, assignMessage, deleteStatement, dismissMessage, importChat,
+  addManualStatement, assignMessage, deleteNote, deleteStatement, dismissMessage, importChat,
   supersededIds, updateStatement,
 } from './availability.js'
-import { BLOCK_TIMES, WEEKDAY_SHORT, describeCoverage, expandCoverage, toISO } from './dates.js'
+import { isEssential } from './roster.js'
+import { BLOCK_TIMES, WEEKDAY_SHORT, describeCoverage, expandCoverage, parseDMY, toDMY, toISO } from './dates.js'
 
 // Kept between re-renders (the whole page redraws after every change).
 const ui = { feedback: [], pasteText: '', editingId: null, addingFor: null }
+
+// Forget everything on screen that belongs to one party (used when switching parties).
+export function resetUi() {
+  ui.feedback = []
+  ui.pasteText = ''
+  ui.editingId = null
+  ui.addingFor = null
+}
 
 export function pushFeedback(kind, text) {
   ui.feedback.push({ kind, text })
@@ -41,11 +50,11 @@ function editorHtml(st, today) {
         <select name="kind">
           <option value="dates" ${c.type === 'dates' ? 'selected' : ''}>Specific dates</option>
           <option value="range" ${c.type === 'range' ? 'selected' : ''}>Date range</option>
-          <option value="recurring" ${c.type === 'recurring' ? 'selected' : ''}>Every weekday...</option>
+          <option value="recurring" ${c.type === 'recurring' ? 'selected' : ''}>Days of the week</option>
         </select>
       </label>
-      <label class="k-dates">Dates (YYYY-MM-DD, comma separated)
-        <input type="text" name="dates" value="${esc(c.type === 'dates' ? c.dates.join(', ') : '')}" />
+      <label class="k-dates">Dates (dd-mm-yyyy, comma separated)
+        <input type="text" name="dates" placeholder="20-12-2026, 21-12-2026" value="${esc(c.type === 'dates' ? c.dates.map(toDMY).join(', ') : '')}" />
       </label>
       <label class="k-range k-recurring">From
         <input type="date" name="from" value="${c.type === 'dates' ? iso : c.from}" />
@@ -53,7 +62,7 @@ function editorHtml(st, today) {
       <label class="k-range k-recurring">To ${c.type === 'recurring' ? '(optional)' : ''}
         <input type="date" name="to" value="${c.type === 'dates' ? '' : (c.to ?? '')}" />
       </label>
-      <fieldset class="k-recurring"><legend>Weekdays</legend>
+      <fieldset class="k-recurring"><legend>Which days of the week (repeats every week)</legend>
         ${WEEK_ORDER.map((d) => `<label><input type="checkbox" name="weekday" value="${d}" ${c.type === 'recurring' && c.weekdays.includes(d) ? 'checked' : ''}/> ${WEEKDAY_SHORT[d]}</label>`).join('')}
       </fieldset>
       <div class="actions">
@@ -69,7 +78,11 @@ function readEditor(form) {
   const kind = data.get('kind')
   const coverage =
     kind === 'dates'
-      ? { type: 'dates', dates: String(data.get('dates')).split(/[,\s]+/).filter(Boolean) }
+      ? {
+          type: 'dates',
+          // An entry that is not a valid dd-mm-yyyy date is kept as typed so validation rejects it.
+          dates: String(data.get('dates')).split(/[,\s]+/).filter(Boolean).map((t) => parseDMY(t) ?? t),
+        }
       : kind === 'range'
         ? { type: 'range', from: data.get('from'), to: data.get('to') }
         : {
@@ -114,12 +127,16 @@ function playerHtml(player, state, today, superseded) {
   const nothing = statements.length === 0 && notes.length === 0
   return `
     <section class="player" data-player="${player.id}">
-      <h3>${esc(player.name)}${player.role === 'essential' ? ' <small>(essential)</small>' : ''}</h3>
+      <h3>${esc(player.name)}${isEssential(player) ? ' <small>(essential)</small>' : ''}</h3>
       ${nothing ? '<p class="empty">Nothing found.</p>' : ''}
       ${statements.length ? `<ul class="statements">${statements.map((s) => statementHtml(s, state, today, superseded.has(s.id))).join('')}</ul>` : ''}
       ${notes.map((n) => {
         const msg = state.messages.find((m) => m.id === n.message)
-        return `<div class="unresolved"><strong>Unresolved:</strong> ${esc(n.reason)}<blockquote>${esc(msg?.text ?? '')}<small> ${esc(msg?.sender ?? '')}, ${when(msg?.sentAt)}</small></blockquote></div>`
+        return `<div class="unresolved" data-note="${n.id}" data-note-player="${n.player}"><strong>Unresolved:</strong> ${esc(n.reason)}<blockquote>${esc(msg?.text ?? '')}<small> ${esc(msg?.sender ?? '')}, ${when(msg?.sentAt)}</small></blockquote>
+          <div class="actions">
+            <button type="button" data-action="note-to-statement">Add a statement</button>
+            <button type="button" data-action="note-dismiss">Dismiss</button>
+          </div></div>`
       }).join('')}
       <button type="button" data-action="toggle-add">${ui.addingFor === player.id ? 'Close' : 'Add a statement by hand'}</button>
       ${ui.addingFor === player.id ? editorHtml(null, today) : ''}
@@ -204,6 +221,15 @@ export function renderAvailability(container, ctx) {
       finish(assignMessage(state, id, playerId, new Date()))
     })
     li.querySelector('[data-action="dismiss"]').addEventListener('click', () => finish(dismissMessage(state, id)))
+  })
+
+  container.querySelectorAll('[data-note]').forEach((box) => {
+    const id = box.dataset.note
+    box.querySelector('[data-action="note-to-statement"]').addEventListener('click', () => {
+      ui.addingFor = box.dataset.notePlayer // opens that player's add-by-hand form
+      ctx.rerender()
+    })
+    box.querySelector('[data-action="note-dismiss"]').addEventListener('click', () => finish(deleteNote(state, id)))
   })
 
   container.querySelectorAll('[data-statement]').forEach((li) => {

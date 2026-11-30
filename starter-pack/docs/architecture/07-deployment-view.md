@@ -30,8 +30,13 @@ Data on the user's device, in browser `localStorage` (per browser profile and or
 
 | Key | Written by | Content |
 | --- | ---------- | ------- |
-| `dnd-scheduler.roster` | `roster.js` | Player roster and roster rules |
-| `dnd-scheduler.availability` | `availability.js` | Imported messages, extracted statements, notes |
+| `dnd-scheduler.parties` | `parties.js` (`saveParties`) | The list of parties (id and name each, at most 10) and which one is open |
+| `dnd-scheduler.roster.<partyId>` | `roster.js` (`rosterKey`) | One party's player roster and roster rules |
+| `dnd-scheduler.availability.<partyId>` | `availability.js` (`availabilityKey`) | One party's imported messages, extracted statements, notes |
+
+`<partyId>` is a UUID generated with `crypto.randomUUID()` when the party is created. Deleting a party removes its roster and availability keys (`deletePartyData` in `parties.js`). Switching parties reloads that party's keys; the other parties' data stays untouched in `localStorage`.
+
+**One-time migration.** Before parties existed, the app used two fixed keys, `dnd-scheduler.roster` and `dnd-scheduler.availability`. When `loadParties` finds no usable party list, it creates one party, "The party", copies any data under the old keys into that party's new keys and removes the old keys. After that the old keys no longer exist. If storage is blocked or full during the move, the party simply starts empty.
 
 - Loaded data is validated; invalid or unreadable data gives an empty state plus a message. A failed save shows a warning (`main.js` also guards against browsers that block storage).
 - Because the origin is part of the storage scope, data saved under the dev server origin is not visible from a preview or hosted origin.
@@ -46,5 +51,5 @@ See [Building Block View](05-building-block-view.md) for the modules.
 | -------------- | ------------------- |
 | `index.html`, `src/*.js`, `src/style.css` | Source on developer machine; served by Vite dev server, or built into `dist/` |
 | `public/` static assets | Copied to `dist/`, served at `/` |
-| `main.js`, `roster.js`, `dates.js`, `chat.js`, `reader.js`, `availability.js`, `availability-ui.js` | User's browser (client-side only) |
-| Roster and availability data | User's browser `localStorage` |
+| `main.js`, `roster.js`, `dates.js`, `chat.js`, `reader.js`, `availability.js`, `availability-ui.js`, `parties.js` | User's browser (client-side only) |
+| Party list, and per-party roster and availability data | User's browser `localStorage` |

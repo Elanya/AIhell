@@ -24,8 +24,11 @@ export function minimumRequired(roster) {
   return roster.players.length - allowedMissing(roster)
 }
 
+// A player is essential when marked so, or when they have bribed the DM with beer.
+export const isEssential = (player) => player.role === 'essential' || player.bribed === true
+
 export function optionalCount(roster) {
-  return roster.players.filter((p) => p.role === 'optional').length
+  return roster.players.filter((p) => !isEssential(p)).length
 }
 
 // FR-011: tolerance higher than the number of optional players.
@@ -53,6 +56,7 @@ export function addPlayer(roster, rawName, now = new Date()) {
     id: crypto.randomUUID(),
     name,
     role: 'optional',
+    bribed: false,
     addedAt: now.toISOString(),
   }
   return { roster: { ...roster, players: [...roster.players, player] } }
@@ -79,6 +83,17 @@ export function setRole(roster, id, role) {
     roster: {
       ...roster,
       players: roster.players.map((p) => (p.id === id ? { ...p, role } : p)),
+    },
+  }
+}
+
+// Marks whether a player has bribed the DM with beer. While set, the player counts as
+// essential; the stored role is kept and applies again when the mark is removed.
+export function setBribed(roster, id, bribed) {
+  return {
+    roster: {
+      ...roster,
+      players: roster.players.map((p) => (p.id === id ? { ...p, bribed: bribed === true } : p)),
     },
   }
 }
@@ -112,22 +127,28 @@ function isValid(data) {
         p.name.trim() !== '' &&
         p.name.length <= MAX_NAME_LENGTH &&
         (p.role === 'essential' || p.role === 'optional') &&
+        (p.bribed === undefined || typeof p.bribed === 'boolean') && // absent in data saved before this existed
         typeof p.addedAt === 'string',
     )
   )
 }
 
-export function loadRoster(storage) {
+// Each party keeps its roster under its own key. STORAGE_KEY alone is the pre-parties key.
+export const rosterKey = (partyId) => `${STORAGE_KEY}.${partyId}`
+
+export function loadRoster(storage, key = STORAGE_KEY) {
   let raw
   try {
-    raw = storage.getItem(STORAGE_KEY)
+    raw = storage.getItem(key)
   } catch {
     return { roster: emptyRoster(), error: 'Saved data could not be read. Starting with an empty roster.' }
   }
   if (raw === null) return { roster: emptyRoster() }
   try {
     const data = JSON.parse(raw)
-    if (isValid(data)) return { roster: data }
+    if (isValid(data)) {
+      return { roster: { ...data, players: data.players.map((p) => ({ ...p, bribed: p.bribed === true })) } }
+    }
   } catch {
     // fall through to the error below
   }
@@ -135,9 +156,9 @@ export function loadRoster(storage) {
 }
 
 // Returns true when saved, false when storage is full or blocked (EC-4).
-export function saveRoster(storage, roster) {
+export function saveRoster(storage, roster, key = STORAGE_KEY) {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(roster))
+    storage.setItem(key, JSON.stringify(roster))
     return true
   } catch {
     return false

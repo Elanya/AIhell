@@ -17,7 +17,21 @@ export function fromISO(s) {
 export const isISODate = (s) =>
   typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(fromISO(s)) === s
 
-export const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+// 'YYYY-MM-DD' -> 'DD-MM-YYYY' for display and typing.
+export function toDMY(iso) {
+  const [y, m, d] = iso.split('-')
+  return `${d}-${m}-${y}`
+}
+
+// Parses 'DD-MM-YYYY' (also with / or . as separator) to 'YYYY-MM-DD'. Returns null if invalid.
+export function parseDMY(text) {
+  const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(text.trim())
+  if (!m) return null
+  const d = validDate(+m[3], +m[2], +m[1])
+  return d ? toISO(d) : null
+}
+
+export const startOfDay =(d) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
 export const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 
 // Last day of the planning window: 6 months ahead of today (FR-006).

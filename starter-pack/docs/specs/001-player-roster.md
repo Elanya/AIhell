@@ -20,13 +20,13 @@
 | Field           | Value                                                                 |
 | --------------- | --------------------------------------------------------------------- |
 | Feature ID      | 001                                                                   |
-| Stories         | 001, 002                                                              |
+| Stories         | 001, 002, 015                                                         |
 | Status          | Draft                                                                 |
 | Author          | Elanya                                                                |
 | Created         | 2026-11-30                                                            |
 | Last updated    | 2026-11-30                                                            |
 | Epic / Parent   | D&D Session Scheduler, activity "Manage the player roster"            |
-| Arc42 reference | None yet (arc42 docs are empty placeholders); see 9.3                 |
+| Arc42 reference | `docs/architecture/`; see 9.3                                          |
 
 ### 1.1 Problem Statement
 
@@ -39,7 +39,7 @@ The DM keeps a roster of the party's players. Each player is marked essential or
 ### 1.3 Non-Goals
 
 - Reading availability from WhatsApp (stories 003-005).
-- Calculating or ranking dates (stories 006-008).
+- Calculating or ranking dates, and the Datumprikker poll (stories 006-014).
 - Player logins or any player-facing view. Only the DM uses the app.
 - Tracking why a player is unavailable (health, other groups).
 - Sharing the roster across devices or browsers.
@@ -58,6 +58,12 @@ The DM keeps a roster of the party's players. Each player is marked essential or
 **I want** to mark players as essential or optional and set how many players may be missing,
 **so that** the app can tell which dates are playable.
 
+### US-015: Keep several parties separate
+
+**As a** DM,
+**I want** to keep several parties separate, each with its own name, roster and availability,
+**so that** I can schedule my different groups without mixing them up.
+
 ## 3. Functional Requirements
 
 | ID     | Requirement                                                                                                                                                        | Priority | User Story     |
@@ -71,10 +77,18 @@ The DM keeps a roster of the party's players. Each player is marked essential or
 | FR-007 | The system shall let the DM mark any player as essential or optional at any time.                                                                                  | Must     | US-002         |
 | FR-008 | The system shall let the DM set the allowed-missing number, a whole number from 0 up to the roster size minus 1, defaulting to 1, and reject any other value.       | Must     | US-002         |
 | FR-009 | The system shall show the minimum players required for a session (roster size minus allowed-missing).                                                              | Must     | US-002         |
-| FR-010 | The system shall keep the roster, each player's essential/optional status and the allowed-missing number when the DM closes and reopens the app on the same device and browser. | Must | US-001, US-002 |
+| FR-010 | The system shall keep the roster, each player's essential/optional status and the allowed-missing number when the DM closes and reopens the app on the same device and browser. This holds for every party (FR-015). | Must | US-001, US-002 |
 | FR-011 | The system shall warn the DM when the allowed-missing number is higher than the number of optional players.                                                        | Should   | US-002         |
 | FR-012 | The system shall lower the allowed-missing number automatically, and tell the DM, when removing a player would leave it at or above the roster size.                | Must     | US-002         |
 | FR-013 | The system shall reject adding a player when the roster already has 10 players.                                                                                    | Must     | US-001         |
+| FR-014 | The system shall let the DM mark a player as having bribed the DM with beer. A player with that mark counts as essential for as long as it is set, and the DM cannot mark them optional meanwhile. The player's own essential/optional setting is kept and applies again when the mark is removed. The mark is kept like the other roster data (FR-010). | Must | US-002 |
+| FR-015 | The system shall let the DM keep several parties. Each party has its own name, roster, allowed-missing number and imported availability (spec 002). Everything in this spec applies to the party that is open. | Must | US-015 |
+| FR-016 | The system shall let the DM create a party by name. A party name must not be empty, longer than 50 characters, or already used by another party (ignoring upper/lower case and surrounding spaces). The new party opens empty. | Must | US-015 |
+| FR-017 | The system shall let the DM rename the open party by editing its name in the party heading, under the same name rules as FR-016. | Must | US-015 |
+| FR-018 | The system shall let the DM switch between parties. Only the open party's players, settings and availability are shown, and switching changes nothing in any party. | Must | US-015 |
+| FR-019 | The system shall ask the DM to confirm before deleting a party, and then delete its roster and availability. The only remaining party cannot be deleted. | Must | US-015 |
+| FR-020 | The system shall reject creating a party when there are already 10 parties. | Should | US-015 |
+| FR-021 | The system shall keep the list of parties and reopen the party that was open last. Roster and availability saved before parties existed become the first party, named "The party". | Must | US-015 |
 
 ## 4. Acceptance Scenarios
 
@@ -197,13 +211,87 @@ Then the player is not added
   And the DM sees a message that the roster is limited to 10 players
 ```
 
+### SC-015: Beer bribe makes a player essential (FR-014)
+
+```gherkin
+Given an optional player "Mira"
+When the DM marks "Mira" as having bribed the DM with beer
+Then "Mira" is shown as essential
+  And the DM cannot mark "Mira" optional
+  And the warning from FR-011 counts "Mira" as essential, not optional
+When the DM removes the beer mark
+Then "Mira" is optional again
+  And if "Mira" had been marked essential before, she is still essential
+```
+
+### SC-016: Create a party and keep it separate (FR-015, FR-016, FR-018)
+
+```gherkin
+Given a party "The party" with player "Mira"
+When the DM creates a party "Tuesday group" and adds player "Joe"
+Then "Tuesday group" is open and shows only "Joe"
+When the DM switches back to "The party"
+Then it shows only "Mira"
+```
+
+### SC-017: Rename the open party (FR-017)
+
+```gherkin
+Given the party "The party" is open
+When the DM edits the party heading to "Friday crew" and saves
+Then the heading and the party list show "Friday crew"
+  And its players and availability are unchanged
+```
+
+### SC-018: Delete a party (FR-019)
+
+```gherkin
+Given two parties and the DM confirms deleting the open one
+Then that party, its roster and its availability are gone
+  And the other party opens unchanged
+When only one party is left
+Then it cannot be deleted
+```
+
+### SC-019: Existing data becomes the first party (FR-021)
+
+```gherkin
+Given roster and availability saved before parties existed
+When the DM opens the app
+Then they appear in one party named "The party"
+  And nothing is lost
+```
+
+### SC-020: Reject bad party names and too many parties (FR-016, FR-020)
+
+```gherkin
+Given a party "The party"
+When the DM creates a party named "the party", a blank name, or a name over 50 characters
+Then no party is created and the DM sees a message explaining why
+Given 10 parties
+When the DM creates another
+Then it is rejected with a message
+```
+
 ## 5. Domain Model
 
 ### 5.1 Entities
 
+#### Party
+
+One group the DM schedules for.
+
+| Attribute | Type   | Constraints                                                      | Description                  |
+| --------- | ------ | ---------------------------------------------------------------- | ---------------------------- |
+| id        | UUID   | PK, generated, immutable                                         |                              |
+| name      | string | required, trimmed, max 50 chars, unique among parties ignoring case | Shown in the party heading |
+
+Up to 10 parties exist. One is open at a time, and the app remembers which.
+
+
 #### Roster
 
-The one party list on this device and browser.
+The player list of one party.
 
 | Attribute      | Type           | Constraints                                          | Description                      |
 | -------------- | -------------- | ---------------------------------------------------- | -------------------------------- |
@@ -219,19 +307,21 @@ Derived value: `minimumRequired = roster size - allowedMissing`.
 | id        | UUID     | PK, generated, immutable                                                    |                                  |
 | name      | string   | required, trimmed, max 50 chars, unique in roster ignoring case             |                                  |
 | role      | enum     | [essential, optional]; default optional                                     | Essential players must attend    |
+| bribed    | boolean  | default false                                                               | Has bribed the DM with beer; implies essential |
 | addedAt   | datetime | generated, immutable                                                        |                                  |
 
 ### 5.2 Relationships
 
 - A **Roster** has many **Players** (up to 10).
 - A **Player** belongs to exactly one **Roster**.
-- There is exactly one **Roster** per device and browser.
+- A **Party** has exactly one **Roster** and its own availability (spec 002). There are up to 10 parties per device and browser.
 
 ### 5.3 Domain Rules and Invariants
 
 - **Unique names**: no two players share a name, ignoring case and surrounding spaces.
 - **Roster limit**: a roster never has more than 10 players.
 - **Tolerance below roster size**: allowedMissing is at most roster size minus 1, so the minimum required is never below 1 when the roster has players.
+- **Beer makes a player essential**: a player is essential when `role` is essential or `bribed` is true. Removing the bribe restores the stored `role`; it is never overwritten by the bribe.
 - **Essential players always attend**: a session is only playable if every essential player is present, even when allowedMissing would otherwise permit the date.
 - **Automatic lowering, no restoring**: when the roster shrinks, allowedMissing is lowered to the new maximum. It does not climb back when players are added again; the DM raises it manually.
 
@@ -261,7 +351,7 @@ Derived value: `minimumRequired = roster size - allowedMissing`.
 
 | ID      | Criterion                                                                                        |
 | ------- | ------------------------------------------------------------------------------------------------ |
-| SUC-001 | All acceptance scenarios (SC-001 to SC-014) pass.                                                |
+| SUC-001 | All acceptance scenarios (SC-001 to SC-020) pass.                                                |
 | SUC-002 | A DM can build a 10-player roster, mark essential players and set allowed-missing in under 2 minutes. |
 | SUC-003 | After closing and reopening the browser, 100% of roster data is unchanged.                       |
 
@@ -274,17 +364,17 @@ Derived value: `minimumRequired = roster size - allowedMissing`.
 ### 9.2 Constraints
 
 - Single user, one device and browser, no server.
-- Roster capped at 10 players.
+- Roster capped at 10 players, and at most 10 parties.
 
 ### 9.3 Architecture References
 
-The arc42 documents are empty placeholders, so nothing constrains this feature yet.
+The architecture documents in `docs/architecture/` describe how this feature is built.
 
-| Arc42 Section                      | Relevance to This Feature                                              |
-| ---------------------------------- | ---------------------------------------------------------------------- |
-| 3. Context & Scope                 | To record: the app is device-only with no external interfaces          |
-| 5. Building Block View             | To record: the roster component                                        |
-| 8. Crosscutting Concepts           | To record: how data is kept on the device                              |
+| Arc42 Section                                                         | Relevance to This Feature                                              |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [3. System Scope and Context](../architecture/03-system-scope-and-context.md) | The app is device-only with no external interfaces                     |
+| [5. Building Block View](../architecture/05-building-block-view.md)   | The roster and parties components (`roster.js`, `parties.js`)          |
+| [8. Cross-cutting Concepts](../architecture/08-cross-cutting-concepts.md) | How data is kept on the device, one set of storage keys per party   |
 
 ## 10. Open Questions
 
@@ -305,7 +395,7 @@ The arc42 documents are empty placeholders, so nothing constrains this feature y
   - [x] Domain rules and invariants are listed
   - [x] Edge cases cover failure modes, not just happy paths
   - [x] Non-functional requirements are specific and measurable
-  - [ ] Arc42 references point to the right sections (arc42 docs are still empty placeholders)
+  - [x] Arc42 references point to the right sections
   - [x] No more than 3 [NEEDS CLARIFICATION] markers remain
   - [x] Open questions are assigned and have a resolution path
 -->

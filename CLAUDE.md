@@ -6,8 +6,28 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The git repo root is `my-project/` (the parent of this `starter-pack/` directory). It holds two distinct things:
 
-- **App** (repo root): a vanilla JavaScript + Vite scaffold (no framework, no TypeScript, no linter, no tests configured). Entry is `index.html` → `src/main.js`, which renders the whole page via `innerHTML` and wires up `src/counter.js`. Static assets are in `public/` (served at `/`) and `src/assets/`.
-- **Planning/docs workspace** (`starter-pack/`): spec-driven workflow scaffolding, no application code.
+- **App** (repo root): the D&D Session Scheduler, a browser-only app in vanilla JavaScript + Vite (no framework, no TypeScript, no linter, no tests configured). Entry is `index.html` → `src/main.js`, which renders the whole page via `innerHTML` and re-renders it after every change. Static assets are in `public/` (served at `/`). Nothing leaves the device: no server, no network calls, system fonts only.
+- **Planning/docs workspace** (`starter-pack/`): the story map, specs, arc42 docs and the workflow skills. No application code.
+
+### App modules (`src/`)
+
+| File | Role |
+| ---- | ---- |
+| `roster.js` | Roster rules (players, essential/optional, beer bribe, allowed-missing) and load/save. No DOM. |
+| `parties.js` | The list of parties (up to 10), which one is open, and migration of pre-parties data. |
+| `dates.js` | Planning window (6 months), date helpers, dd-mm-yyyy ↔ yyyy-mm-dd. |
+| `chat.js` | Parses pasted WhatsApp chat text. |
+| `reader.js` | Rule-based reader of availability statements (English and Dutch). |
+| `availability.js` | Messages, statements and notes per party: import, matching, corrections, load/save. |
+| `availability-ui.js` | Renders the availability section. |
+| `main.js` | Entry: state, persistence wiring, page render. |
+| `style.css` | Fantasy theme (parchment light, dungeon dark). |
+
+Data is saved in `localStorage`: `dnd-scheduler.parties` plus one roster key and one availability key per party (`dnd-scheduler.roster.<id>`, `dnd-scheduler.availability.<id>`). Domain logic modules are pure; mutators return new state. Dates are typed as dd-mm-yyyy and stored as yyyy-mm-dd.
+
+### Status
+
+Implemented: specs 001 (roster, beer bribe, parties) and 002 (WhatsApp availability import). Stories 006-014 (the Datumprikker flow) are not specced or built yet. Datumprikker is reached by copy-paste both ways, not by an API.
 
 ## Commands (run from the repo root)
 
@@ -23,8 +43,8 @@ There is no test or lint script.
 - `.claude/skills/spec` (`/spec <story numbers or name>`) — produces exactly one feature spec in `docs/specs/` from stories in the story map, using `spec-template.md`. It is user-invoked only.
 - `.claude/skills/update-arc42` (`/update-arc42 [section numbers]`) — surveys the code and specs, then updates `docs/architecture/` with one parallel subagent per arc42 section. It is user-invoked only, and it edits only `docs/architecture/`.
 - `.github/skills/` and `.github/agents/` mirror these for GitHub Copilot; keep the `.claude` and `.github` copies in sync when editing one.
-- `docs/architecture/` is an arc42 template (sections 01–12, currently empty placeholders). Fill these in as architecture decisions are made, rather than creating separate docs.
-- `docs/product/` and `docs/specs/` do not exist yet; the skills create them.
+- `docs/architecture/` is the arc42 documentation (sections 01–12, filled in). Keep it in step with the code by running `/update-arc42` after changes, rather than creating separate docs.
+- `docs/product/story-map.md` is the numbered story map and `docs/specs/` holds one spec per feature (001 Player Roster, 002 WhatsApp Availability Import). Update the matching spec and the GitHub issue when behaviour changes.
 
 ## MCP
 

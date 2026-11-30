@@ -4,35 +4,53 @@ import {
   addPlayer,
   allowedMissing,
   hasToleranceWarning,
+  isEssential,
   loadRoster,
   maxAllowedMissing,
   minimumRequired,
   removePlayer,
+  rosterKey,
   saveRoster,
   setAllowedMissing,
+  setBribed,
   setRole,
 } from './roster.js'
-import { loadAvailability, reconcile, rematch, saveAvailability } from './availability.js'
-import { pushFeedback, renderAvailability } from './availability-ui.js'
+import { availabilityKey, loadAvailability, reconcile, rematch, saveAvailability } from './availability.js'
+import { pushFeedback, renderAvailability, resetUi } from './availability-ui.js'
+import {
+  MAX_NAME_LENGTH as MAX_PARTY_NAME_LENGTH,
+  activeParty,
+  createParty,
+  deleteParty,
+  deletePartyData,
+  loadParties,
+  renameParty,
+  saveParties,
+  switchParty,
+} from './parties.js'
 
 // localStorage access itself can throw when the browser blocks storage.
 function getStorage() {
   try {
     return window.localStorage
   } catch {
-    return { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') } }
+    const blocked = () => { throw new Error('blocked') }
+    return { getItem: blocked, setItem: blocked, removeItem: blocked }
   }
 }
 
 const storage = getStorage()
-const loaded = loadRoster(storage)
-let roster = loaded.roster
-let message = loaded.error ? { kind: 'error', text: loaded.error } : null
 
-const loadedAvail = loadAvailability(storage)
-let avail = syncAvailability(loadedAvail.state)
-if (loadedAvail.error) pushFeedback('error', loadedAvail.error)
-if (avail !== loadedAvail.state) saveAvailability(storage, avail)
+const loadedParties = loadParties(storage)
+let parties = loadedParties.parties
+let message = loadedParties.error ? { kind: 'error', text: loadedParties.error } : null
+if (!saveParties(storage, parties) && !message) {
+  message = { kind: 'error', text: "Changes can't be saved in this browser. They will be lost when you close the app." }
+}
+
+let roster // the open party's roster
+let avail // the open party's availability
+let partyMode = null // null | 'new' | 'rename': which party form is open
 
 // Keeps availability in step with the roster: drops removed players' data (spec 002, EC-9)
 // and re-matches flagged messages when a matching player is on the roster again.
@@ -43,9 +61,21 @@ function syncAvailability(state) {
   return matched
 }
 
+// Loads the open party's roster and availability from storage.
+function loadActive() {
+  const id = parties.activeId
+  const r = loadRoster(storage, rosterKey(id))
+  roster = r.roster
+  if (r.error) message = { kind: 'error', text: r.error }
+  const a = loadAvailability(storage, availabilityKey(id))
+  if (a.error) pushFeedback('error', a.error)
+  avail = syncAvailability(a.state)
+  if (avail !== a.state) saveAvailability(storage, avail, availabilityKey(id))
+}
+
 function applyAvailability(next) {
   avail = next
-  if (!saveAvailability(storage, avail)) {
+  if (!saveAvailability(storage, avail, availabilityKey(parties.activeId))) {
     pushFeedback('error', "Availability changes can't be saved in this browser. They will be lost when you close the app.")
   }
   render()
@@ -60,14 +90,36 @@ function commit(result) {
   } else {
     roster = result.roster
     message = result.notice ? { kind: 'notice', text: result.notice } : null
-    if (!saveRoster(storage, roster)) {
+    if (!saveRoster(storage, roster, rosterKey(parties.activeId))) {
       message = { kind: 'error', text: "Changes can't be saved in this browser. They will be lost when you close the app." }
     }
     const synced = syncAvailability(avail)
     if (synced !== avail) {
       avail = synced
-      saveAvailability(storage, avail)
+      saveAvailability(storage, avail, availabilityKey(parties.activeId))
     }
+  }
+  render()
+}
+
+// Applies a result from parties.js: create, rename, switch or delete a party.
+function commitParties(result) {
+  if (result.error) {
+    message = { kind: 'error', text: result.error }
+    render()
+    return
+  }
+  const switched = result.parties.activeId !== parties.activeId
+  parties = result.parties
+  partyMode = null
+  message = null
+  if (result.removedId) deletePartyData(storage, result.removedId)
+  if (!saveParties(storage, parties)) {
+    message = { kind: 'error', text: "Changes can't be saved in this browser. They will be lost when you close the app." }
+  }
+  if (switched) {
+    resetUi() // nothing typed or open for the old party carries over
+    loadActive()
   }
   render()
 }
@@ -76,10 +128,48 @@ function render() {
   const app = document.querySelector('#app')
   const count = roster.players.length
   const missing = allowedMissing(roster)
+  const party = activeParty(parties)
 
   app.innerHTML = `
     <main>
-      <h1>Party roster</h1>
+      <header class="banner">
+        <h1>D&amp;D Session Scheduler</h1>
+        <p>Gather the party. Find the date.</p>
+      </header>
+
+      <section class="party-bar">
+        <label for="party-select">Party</label>
+        <select id="party-select">
+          ${parties.parties
+            .map((p) => `<option value="${p.id}" ${p.id === party.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`)
+            .join('')}
+        </select>
+        <button type="button" data-action="party-new">New party</button>
+        <button type="button" data-action="party-delete" ${parties.parties.length <= 1 ? 'disabled' : ''}>Delete party</button>
+      </section>
+      ${
+        partyMode === 'new'
+          ? `<form id="party-form" class="party-form">
+               <label for="party-name">Name of the new party</label>
+               <input id="party-name" type="text" autocomplete="off" maxlength="${MAX_PARTY_NAME_LENGTH + 20}" />
+               <button type="submit">Create</button>
+               <button type="button" data-action="party-cancel">Cancel</button>
+             </form>`
+          : ''
+      }
+
+      ${
+        partyMode === 'rename'
+          ? `<form id="party-form" class="party-form party-title">
+               <label for="party-name" class="visually-hidden">Party name</label>
+               <input id="party-name" type="text" autocomplete="off" value="${escapeHtml(party.name)}" maxlength="${MAX_PARTY_NAME_LENGTH + 20}" />
+               <button type="submit">Save</button>
+               <button type="button" data-action="party-cancel">Cancel</button>
+             </form>`
+          : `<h2 class="party-title">${escapeHtml(party.name)}
+               <button type="button" data-action="party-rename" aria-label="Rename party ${escapeHtml(party.name)}">Rename</button>
+             </h2>`
+      }
       <div id="message" role="status">${
         message ? `<p class="${message.kind}">${escapeHtml(message.text)}</p>` : ''
       }</div>
@@ -99,8 +189,12 @@ function render() {
                 (p) => `
           <li data-id="${p.id}">
             <span class="name">${escapeHtml(p.name)}</span>
-            <label class="role">
-              <input type="checkbox" data-action="role" ${p.role === 'essential' ? 'checked' : ''} />
+            <label class="role bribe">
+              <input type="checkbox" data-action="bribe" ${p.bribed ? 'checked' : ''} />
+              Has bribed the DM with beer
+            </label>
+            <label class="role" ${p.bribed ? 'title="Essential because of the beer"' : ''}>
+              <input type="checkbox" data-action="role" ${isEssential(p) ? 'checked' : ''} ${p.bribed ? 'disabled' : ''} />
               Essential
             </label>
             <button type="button" data-action="remove" aria-label="Remove ${escapeHtml(p.name)}">Remove</button>
@@ -133,6 +227,39 @@ function render() {
     rerender: render,
   })
 
+  // ---- Parties ----
+  app.querySelector('#party-select').addEventListener('change', (e) => {
+    commitParties(switchParty(parties, e.target.value))
+  })
+  app.querySelector('[data-action="party-new"]').addEventListener('click', () => {
+    partyMode = 'new'
+    render()
+  })
+  app.querySelector('[data-action="party-rename"]')?.addEventListener('click', () => {
+    partyMode = 'rename'
+    render()
+  })
+  app.querySelector('[data-action="party-cancel"]')?.addEventListener('click', () => {
+    partyMode = null
+    render()
+  })
+  app.querySelector('[data-action="party-delete"]').addEventListener('click', () => {
+    if (window.confirm(`Delete the party "${party.name}" with all its players and availability? This cannot be undone.`)) {
+      commitParties(deleteParty(parties, party.id))
+    }
+  })
+  app.querySelector('#party-form')?.addEventListener('submit', (e) => {
+    e.preventDefault()
+    const name = app.querySelector('#party-name').value
+    commitParties(partyMode === 'new' ? createParty(parties, name) : renameParty(parties, party.id, name))
+  })
+  const partyName = app.querySelector('#party-name')
+  if (partyName) {
+    partyName.focus()
+    partyName.select()
+  }
+
+  // ---- Roster ----
   app.querySelector('#add-form').addEventListener('submit', (e) => {
     e.preventDefault()
     const result = addPlayer(roster, app.querySelector('#name').value)
@@ -148,6 +275,9 @@ function render() {
   app.querySelectorAll('#players li').forEach((li) => {
     const id = li.dataset.id
     const player = roster.players.find((p) => p.id === id)
+    li.querySelector('[data-action="bribe"]').addEventListener('change', (e) => {
+      commit(setBribed(roster, id, e.target.checked))
+    })
     li.querySelector('[data-action="role"]').addEventListener('change', (e) => {
       commit(setRole(roster, id, e.target.checked ? 'essential' : 'optional'))
     })
@@ -159,4 +289,5 @@ function render() {
   })
 }
 
+loadActive()
 render()
