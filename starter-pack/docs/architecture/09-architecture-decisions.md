@@ -13,9 +13,10 @@ Decisions below are evidenced by the code, the specs or the repo-root `CLAUDE.md
 | ADR-005 | Pure state functions plus full-page re-render                   | Accepted | 2026-11-30 (recorded) |
 | ADR-006 | Issue tracker and wiki on GitHub, not Atlassian                 | Accepted | 2026-11-30 (recorded) |
 | ADR-007 | Parties as separate storage namespaces, with migration of the old keys | Accepted | 2026-11-30 (recorded) |
-| ADR-008 | Datumprikker integration by copy-paste both ways, no API or calendar | Accepted (decided; not built) | 2026-11-30 (recorded) |
+| ADR-008 | Datumprikker integration by copy-paste both ways, no API or calendar | Decided, not yet built | 2026-11-30 |
 | ADR-009 | Beer bribe stored as its own `bribed` flag, not as a role change | Accepted | 2026-11-30 (recorded) |
 | ADR-010 | System fonts only, no web font                                  | Accepted | 2026-11-30 (recorded) |
+| ADR-011 | Exact full-name matching for poll participants (planned, spec 003) | Decided, not yet built | 2026-11-30 (recorded) |
 
 Dates are when the decision was written down here, not when it was taken (not recorded). All statuses reflect that the code is implemented; the specs themselves are Draft.
 
@@ -70,10 +71,17 @@ Dates are when the decision was written down here, not when it was taken (not re
 
 ## ADR-008: Datumprikker by copy-paste both ways
 
-- **Status:** Accepted as a decision; no spec and no code yet (stories 006-014).
-- **Context:** The date is to be agreed through Datumprikker.nl. The app must keep working without a backend and without data leaving the device (ADR-001; privacy rule).
-- **Decision:** No Datumprikker API and no calendar integration. The DM copies ready-made poll text from the app into Datumprikker (stories 006-008), pastes the copied results back (009-012), then picks the date and copies an announcement for WhatsApp (013-014).
-- **Consequences:** No network calls and no accounts, so ADR-001 stays intact. The DM does the copying by hand. Reading pasted results will need a reader like the one in ADR-004; its format handling is Not yet decided. See [System Scope and Context](03-system-scope-and-context.md).
+- **Status:** Decided, not yet built. Spec 003 (stories 009-012) is Draft; stories 006-008 are deferred and 013-014 are not specced. No code exists.
+- **Context:** The date is to be agreed through Datumprikker.nl. The app must keep working without a backend and without data leaving the device (ADR-001; spec 003 NFR-002). The DM made this decision on 2026-11-30 (spec 003, 9.1). Copying the Datumprikker results page loses the yes/maybe/no icons, so only the Excel export carries readable votes (spec 003, 1.1).
+- **Decision:** Copy-paste both ways, no Datumprikker API and no calendar integration. The DM copies poll text from the app into Datumprikker (stories 006-008, deferred), pastes cells copied from the Datumprikker Excel export back (spec 003), then picks the date and copies an announcement for WhatsApp (013-014, not specced). A plain copy of the results page is not supported; neither is uploading an .xlsx or .csv file. Scope in spec 003: whole-day options only, exact full-name matching, one poll per party, at most 60 dates and 8 participants.
+- **Consequences:** No network calls and no accounts, so ADR-001 stays intact. The DM does the copying by hand. A new reader for pasted results is planned (spec 003, 9.3). Open question: no real export sample exists yet, so the accepted vote wordings (e.g. `Als het moet`) are unverified (spec 003, open question 1). Reason for choosing copy-paste over an API beyond the above: rationale not recorded. See [System Scope and Context](03-system-scope-and-context.md).
+
+## ADR-011: Exact full-name matching for poll participants (planned)
+
+- **Status:** Decided in spec 003, not built. Conflicts with current code.
+- **Context:** Spec 003 FR-007 and FR-010 require that a participant matches a roster player only on an exact full-name match, and that no match or several matches are flagged, never guessed ("Anniek" and "Anniek van der Helm" are different players).
+- **Decision:** Exact full-name matching for Datumprikker participants.
+- **Consequences:** `matchSender` in `src/availability.js` (used for WhatsApp senders, spec 002) also accepts a prefix match, so reusing it as is would not meet FR-007; a separate or stricter matcher is needed. Why exact matching was chosen: rationale not recorded.
 
 ## ADR-009: Beer bribe as its own flag
 

@@ -25,7 +25,7 @@ flowchart TD
 
 | Building Block | Responsibility | Depends on |
 | -------------- | -------------- | ---------- |
-| `src/main.js` | App entry. Holds the parties list plus the open party's roster and availability state, wires persistence (loads on start, saves after changes), renders the page (party bar with select, New party, Delete party; editable party heading) via `innerHTML` and re-renders after each change. On a party switch it calls `resetUi()` and reloads that party's data. Keeps availability in step with the roster. | `roster.js`, `availability.js`, `availability-ui.js`, `parties.js`, `style.css` |
+| `src/main.js` | App entry. Holds the parties list plus the open party's roster and availability state, wires persistence (loads on start, saves after changes), renders the page (party bar with select, New party, Delete party; editable party heading) via `innerHTML` and re-renders after each change. On a party switch it calls `resetUi()` and reloads that party's data. Keeps availability in step with the roster (`syncAvailability` = `reconcile` + `rematch`). Guards blocked `localStorage` (`getStorage`) and owns the `escapeHtml` helper; the roster form and session size are rendered here too. | `roster.js`, `availability.js`, `availability-ui.js`, `parties.js`, `style.css` |
 | `src/parties.js` | The list of parties (up to `MAX_PARTIES` = 10) and which one is open: `createParty`, `renameParty`, `switchParty`, `deleteParty`, `activeParty`, `loadParties` / `saveParties` (key `dnd-scheduler.parties`) and `deletePartyData` (removes a party's roster and availability keys). `loadParties` migrates data saved before parties existed into a first party, "The party", and removes the old keys. Pure state functions, no DOM. | `roster.js`, `availability.js` (storage key helpers) |
 | `src/roster.js` | Pure roster rules: add/remove player, essential/optional role, beer bribe (`setBribed`; `isEssential` is true for an essential role or a bribed player, the stored role is kept), allowed missing, minimum required, tolerance warning. Load/save helpers take an optional storage key; `rosterKey(partyId)` gives the per-party key (`dnd-scheduler.roster.<partyId>`; the bare `dnd-scheduler.roster` is the legacy key). See [spec 001](../specs/001-player-roster.md). | nothing |
 | `src/availability.js` | Availability state (messages, statements, notes): sender matching, import with de-duplication, assign/dismiss, corrections, `deleteNote` (dismiss an unresolved note), reconcile on player removal, re-match when a player is (re-)added, validation, load/save with an optional key; `availabilityKey(partyId)` gives the per-party key (`dnd-scheduler.availability.<partyId>`; the bare key is the legacy one). See [spec 002](../specs/002-whatsapp-availability-import.md). | `chat.js`, `dates.js`, `reader.js` |
@@ -71,6 +71,17 @@ flowchart LR
 
 Interfaces to the rest of the app: `main.js` calls `loadAvailability`, `saveAvailability` (with `availabilityKey(partyId)`), `reconcile` and `rematch`, and `renderAvailability` / `pushFeedback` / `resetUi` from `availability-ui.js`. Unresolved notes can be dismissed with `deleteNote` or turned into a hand-added statement from the UI. Roster changes reach this block through `reconcile` (drop data of removed players) and `rematch` (flagged messages when a matching player is added again).
 
+### Planned (spec 003, not built)
+
+Nothing below exists in `src/` yet. [Spec 003](../specs/003-datumprikker-results-import.md) (Draft, stories 009-012) plans two new blocks:
+
+| Planned block | Intended responsibility |
+| ------------- | ----------------------- |
+| Poll-results reader (new module, name not yet decided) | Parses cells the DM pastes from the Datumprikker Excel export (whole-day options only; a plain copy of the results page is not supported) into participants and their yes/maybe/no votes per date. Limits: 60 dates, 8 participants. |
+| Poll-results store (name not yet decided) | Keeps one poll per party, loaded and saved per party like the other state, and matches participants to roster players by exact full name. |
+
+Risk: the existing `matchSender` in `availability.js` also accepts prefix matches, which spec 003 FR-007 (exact full-name matching only) does not allow, so it cannot be reused as is. See [Risks and Technical Debt](11-risks-and-technical-debt.md).
+
 ## Level 3: Internal Structure (if needed)
 
-Not needed at this stage. Stories 006-014 (poll text for Datumprikker.nl, reading pasted poll results, picking and announcing the date) have no spec or code yet; add blocks here when they are built.
+Not needed at this stage. Stories 006-008 (preparing the poll) are deferred and 013-014 (picking and announcing the date) are not specced; add blocks here when they are built.

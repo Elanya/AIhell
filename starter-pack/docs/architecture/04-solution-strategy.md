@@ -13,7 +13,8 @@ The app is a client-only, single-page tool for a Dungeon Master (DM): keep a pla
 | Browser `localStorage` for persistence | No server needed; data stays on the DM's device (NFR-002). |
 | Several parties (max 10), each in its own storage namespace | The DM can run more than one group. Each party has its own name, roster, allowed-missing number and availability, so parties cannot leak into each other and one can be deleted cleanly (spec 001 US-015, FR-015 to FR-021). |
 | Migrate pre-party data into a first party on load | Data saved before parties existed is moved into a party named "The party" and the old keys are removed, so existing users lose nothing. |
-| Datumprikker.nl by copy-paste both ways (planned, stories 006-014, no spec or code yet) | The DM copies prepared poll text into Datumprikker and pastes the poll results back. No API, no backend, nothing leaves the device, which keeps the privacy goal intact. |
+| Datumprikker.nl by copy-paste both ways (planned, not built) | The DM copies prepared poll text into Datumprikker and pastes the poll results back. No API, no backend, nothing leaves the device, which keeps the privacy goal intact. Spec [003](../specs/003-datumprikker-results-import.md) (Draft) covers the results import: cells copied from the Datumprikker Excel export (a plain copy of the results page loses the vote icons and is not supported), exact full-name matching, one poll per party. Stories 006-008 (prepare the poll) are deferred; 013-014 are not specced. |
+| Sender matching in `availability.js` (`matchSender`) also accepts a prefix match | Helps with short chat names ("Mira" for "Mira B"). Spec 003 FR-007 needs exact full-name matching, so the planned import cannot reuse `matchSender` as is (see [Risks](11-risks-and-technical-debt.md)). |
 
 ## Top-level Decomposition
 
@@ -57,6 +58,6 @@ Two open tabs share the same storage, so the last save wins (spec 001 EC-5).
 
 ## Organizational Decisions
 
-- Spec-driven workflow: stories in `docs/product/story-map.md`, one spec per feature in `docs/specs/`. Specs 001 and 002 are Draft and implemented (stories 001-005 and 015); stories 006-014 (Datumprikker by copy-paste) have no spec or code yet.
+- Spec-driven workflow: stories in `docs/product/story-map.md`, one spec per feature in `docs/specs/`. Specs 001 and 002 are Draft and implemented (stories 001-005 and 015); spec 003 (Datumprikker results import, stories 009-012) is a Draft and not built; stories 006-008 are deferred and 013-014 are not specced.
 - Issue tracker and wiki are on GitHub (see the repo-root `CLAUDE.md`); Atlassian is not used.
 - No hosting or deployment is configured (see [Deployment View](07-deployment-view.md)).

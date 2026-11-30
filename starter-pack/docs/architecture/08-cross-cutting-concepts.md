@@ -51,6 +51,12 @@ Mutators in `roster.js` and `availability.js` return new state and do not mutate
 
 Feedback is shown in the page as `error`, `notice` or `warning` paragraphs (`role="status"` on the roster message area). Exceptions are caught locally with `try/catch`; there is no global error handler.
 
+## Sender-name Matching
+
+`matchSender` in `availability.js` links a chat sender to a roster player (spec 002 FR-003, EC-8). Names are lower-cased, punctuation is stripped and they are split into words. A single exact match wins unless other players are prefix-related and the sender is one word; with no exact match, a single prefix-related player ("Mira" and "Mira B") is accepted. An ambiguous or missing match gives `null` and the message is flagged, never guessed. `rematch` re-runs this after roster changes.
+
+Note: this prefix rule does not satisfy the exact full-name matching required by the planned spec 003 FR-007 (`../specs/003-datumprikker-results-import.md`, not built). Reusing `matchSender` unchanged would be a risk; see [Risks](11-risks-and-technical-debt.md).
+
 ## Date, Time and Planning Window
 
 - `dates.js` works with local-time days as `YYYY-MM-DD` strings (`toISO`, `fromISO`), not UTC. `isISODate` and `validDate` reject non-existent dates such as 31 February.

@@ -53,8 +53,10 @@ Rename uses `renameParty` through the same path and does not reload any data. De
 1. The DM submits the add form. `main.js` calls `addPlayer(roster, name)`.
 2. On a validation error, `commit()` shows the message and the roster is unchanged.
 3. Otherwise `commit()` stores the new roster, calls `saveRoster`, and shows a warning if saving fails.
-4. `commit()` then calls `syncAvailability`, which runs `reconcile` and `rematch`. Flagged messages whose sender now matches exactly one player are assigned and read, and the DM is told through notices.
-5. If availability changed it is saved under the open party's availability key, then the page re-renders. The roster is saved under the open party's roster key.
+4. `commit()` then calls `syncAvailability`, which runs `reconcile` and `rematch`. Flagged messages whose sender now matches a single player (`matchSender`) are assigned and read, and the DM is told through notices.
+5. If availability changed (`reconcile` and `rematch` return the same object when nothing changed) it is saved under the open party's availability key, then the page re-renders. The roster is saved under the open party's roster key.
+
+Every roster change (add, remove, role, beer bribe, allowed missing) goes through the same `commit()` and so the same sync. See Scenario 5 for removal.
 
 ## Scenario 3: Importing a chat
 
@@ -126,6 +128,19 @@ sequenceDiagram
 - Corrections and hand-added statements of the removed player are lost. Rematching re-reads the original message text, so these are not restored.
 - Messages with an unreadable time are never auto-matched.
 - If the new name matches more than one player (for example "Mira" and "Mira B"), the message stays flagged. The app never guesses.
+
+## Scenario 6 (Planned, spec 003, not built): Pasting poll results
+
+Not implemented. This is the intended flow from the draft spec `../specs/003-datumprikker-results-import.md`. No module for it exists yet. Datumprikker is reached by manual copy-paste both ways, with no API and no network call.
+
+1. The DM copies the cells from the Datumprikker Excel export and pastes them into the open party (FR-001). A plain copy of the results page loses the vote icons and is not supported.
+2. A new reader parses dates (Dutch, for example "za 2 januari 2027"), participant names, votes and comments (FR-002, FR-003).
+3. If the text is not a readable export, or an option has a time of day, nothing is imported and the DM is told why (FR-004, FR-016).
+4. Each participant is matched to a roster player on an exact full-name match only. Zero or several matches are flagged, never guessed (FR-007, FR-010). Unknown vote wordings are flagged too (FR-017).
+5. A re-paste replaces only votes read earlier. DM corrections and hand-set votes stay, and the DM is told where the new paste differs (FR-005).
+6. Results and corrections are saved for the open party only (FR-006). Players without an answer on every date are listed as not replied (FR-011, FR-012).
+
+Note: the existing `matchSender` in `availability.js` also accepts a prefix match, so it cannot be reused as is for step 4. See [Risks and Technical Debt](11-risks-and-technical-debt.md).
 
 ## Error/Edge Case Scenarios
 

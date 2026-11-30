@@ -4,14 +4,14 @@
 
 The D&D Session Scheduler helps a Dungeon Master (DM) turn the availability chatter in a WhatsApp group into a confirmed session date, without manual spreadsheet work. It is a single-user, browser-only app: the DM pastes chat text, the app reads it, and the DM checks and corrects the result.
 
-Source: [story map](../product/story-map.md) (stories 001-015). Two specs cover the implemented part. The remaining stories follow a decision to use Datumprikker.nl for the group vote through copy-paste in both directions: no API, no backend, and nothing leaves the device except what the DM copies out by hand.
+Source: [story map](../product/story-map.md) (stories 001-015). Two specs cover the implemented part and a third (draft) covers the poll results. The remaining stories follow a decision to use Datumprikker.nl for the group vote through copy-paste in both directions: no API, no backend, and nothing leaves the device except what the DM copies out by hand.
 
 | Activity                      | Stories  | Spec                                                          | Status                    |
 | ----------------------------- | -------- | ------------------------------------------------------------- | ------------------------- |
 | Manage the player roster (incl. several parties) | 001, 002, 015 | [001 Player Roster](../specs/001-player-roster.md)  | Draft spec, implemented   |
 | Import WhatsApp availability  | 003-005  | [002 WhatsApp Availability Import](../specs/002-whatsapp-availability-import.md) | Draft spec, implemented |
-| Prepare the Datumprikker poll | 006-008  | None yet                                                      | Planned, no spec, no code |
-| Read the poll results         | 009-012  | None yet                                                      | Planned, no spec, no code |
+| Prepare the Datumprikker poll | 006-008  | None                                                          | Deferred (the DM creates the poll in Datumprikker by hand) |
+| Read the poll results         | 009-012  | [003 Datumprikker Results Import](../specs/003-datumprikker-results-import.md) | Draft spec, not built |
 | Pick and announce the date    | 013-014  | None yet                                                      | Planned, no spec, no code |
 
 Key functions in the current build:
@@ -22,7 +22,11 @@ Key functions in the current build:
 - **Review and correct**: see what was extracted per player, resolve unmatched senders, dismiss unresolved notes, and edit, delete or add statements by hand. Corrections survive a re-paste.
 - **Persistence**: parties, rosters and availability are kept on the device between sessions.
 
-Planned, not built (stories 006-014): rank candidate dates by attendance, choose which dates and blocks go into the poll, and copy ready-made poll text for Datumprikker (006-008); paste the results copied from Datumprikker, show votes per player, list non-repliers and allow manual fixes (009-012); select the session date, check it is playable, and generate an announcement to paste into WhatsApp (013-014). These will need their own specs before any code.
+Planned, not built (stories 006-014):
+
+- **Results import (009-012)**: specified in draft spec 003, no code yet. The DM pastes cells copied from the Datumprikker Excel export (a plain copy of the results page loses the vote icons and is not supported), sees votes per player matched to the roster, sees who has not replied, and can fix votes by hand.
+- **Poll preparation (006-008)**: deferred. Ranking dates by attendance, choosing dates and blocks, and copying poll text are not specced.
+- **Pick and announce (013-014)**: not specced. Select the session date, check it is playable, and generate an announcement to paste into WhatsApp.
 
 ## Quality Goals
 

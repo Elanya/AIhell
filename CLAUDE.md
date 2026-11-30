@@ -27,7 +27,7 @@ Data is saved in `localStorage`: `dnd-scheduler.parties` plus one roster key and
 
 ### Status
 
-Implemented: specs 001 (roster, beer bribe, parties) and 002 (WhatsApp availability import). Stories 006-014 (the Datumprikker flow) are not specced or built yet. Datumprikker is reached by copy-paste both ways, not by an API.
+Implemented: specs 001 (roster, beer bribe, parties) and 002 (WhatsApp availability import). Specced but not built: spec 003 (Datumprikker results import, stories 009-012, Draft). Stories 006-008 (preparing the poll) are deferred, and 013-014 are not specced yet. Datumprikker is reached by copy-paste, not by an API: the DM creates the poll by hand and pastes the cells copied from its Excel export into the app (the plain page copy loses the yes/maybe/no icons and is not supported).
 
 ## Commands (run from the repo root)
 
@@ -44,7 +44,7 @@ There is no test or lint script.
 - `.claude/skills/update-arc42` (`/update-arc42 [section numbers]`) — surveys the code and specs, then updates `docs/architecture/` with one parallel subagent per arc42 section. It is user-invoked only, and it edits only `docs/architecture/`.
 - `.github/skills/` and `.github/agents/` mirror these for GitHub Copilot; keep the `.claude` and `.github` copies in sync when editing one.
 - `docs/architecture/` is the arc42 documentation (sections 01–12, filled in). Keep it in step with the code by running `/update-arc42` after changes, rather than creating separate docs.
-- `docs/product/story-map.md` is the numbered story map and `docs/specs/` holds one spec per feature (001 Player Roster, 002 WhatsApp Availability Import). Update the matching spec and the GitHub issue when behaviour changes.
+- `docs/product/story-map.md` is the numbered story map and `docs/specs/` holds one spec per feature (001 Player Roster, 002 WhatsApp Availability Import, 003 Datumprikker Results Import). Update the matching spec and the GitHub issue when behaviour changes.
 
 ## MCP
 

@@ -21,11 +21,11 @@ flowchart LR
 | --------------------- | ------ | ------- |
 | Dungeon Master (user) | Parties (create, rename, switch, delete), players (add/remove, essential or optional, "bribed with beer"), allowed-missing setting, pasted WhatsApp chat text, assignment or dismissal of unmatched senders, unresolved notes dismissed or turned into hand-added statements, corrections to detected statements, dates typed as dd-mm-yyyy | Roster with warning when too few essential players are available (the minimum required is derived from roster size and allowed-missing), parsed messages with detected availability (English and Dutch), notes, load/save messages |
 | WhatsApp (chat source) | None. Not connected | None. Only the DM's manual copy and paste links it to the system |
-| Datumprikker.nl (poll service) | **Planned, not built** (stories 006-014 in the story map, no spec, no code). Poll results the DM copies from Datumprikker and pastes in | **Planned, not built.** Poll text the DM copies out of the app and pastes into Datumprikker. Not connected: no API call, only the DM's manual copy and paste |
+| Datumprikker.nl (poll service) | **Planned, not built.** Poll results: the DM pastes cells copied from the Datumprikker Excel export (specced as draft in `../specs/003-datumprikker-results-import.md`, stories 009-012). A plain copy of the results page loses the yes/maybe/no icons and is not supported | **Planned, not built.** Poll text the DM copies out of the app and pastes into Datumprikker (stories 006-008, deferred, no spec). Not connected: no API call, only the DM's manual copy and paste |
 
 ### Planned: Datumprikker.nl via copy-paste
 
-Decision recorded in the story map: Datumprikker.nl is used by copy-paste both ways, with no API, no backend, and nothing leaving the device other than what the DM pastes by hand. Nothing of this exists in `src/` yet.
+Decision recorded in the story map: Datumprikker.nl is used by copy-paste both ways, with no API, no backend, and nothing leaving the device other than what the DM pastes by hand. Spec 003 (Draft) covers only the inbound results import: whole-day options, one poll per party, exact full-name matching of participants to roster players. Stories 013-014 are not specced. Nothing of this exists in `src/` yet.
 
 ```mermaid
 flowchart LR
@@ -35,7 +35,7 @@ flowchart LR
 
     App -. "PLANNED: poll text" .-> DM
     DM -. "PLANNED: DM pastes poll text" .-> DP
-    DP -. "PLANNED: DM copies results" .-> DM
+    DP -. "PLANNED: DM copies cells from Excel export" .-> DM
     DM -. "PLANNED: pasted results" .-> App
 ```
 
@@ -65,7 +65,7 @@ flowchart LR
 
 - No network calls: no `fetch`, XHR or WebSocket in `src/`. No server, API or database.
 - No WhatsApp integration (no API, bot, or live connection). Input is manual paste only.
-- No Datumprikker.nl integration: no API call and no poll text generation or result reading yet. The planned channel is manual copy-paste only.
+- No Datumprikker.nl integration: no API call and no poll text generation or result reading yet (spec 003 is a draft). The planned channel is manual copy-paste only, never an API.
 - No file upload (for example a WhatsApp export file) and no file download or export.
 - No third-party services, analytics or authentication; no user accounts.
 - No Jira, Confluence or other tracker integration inside the app.

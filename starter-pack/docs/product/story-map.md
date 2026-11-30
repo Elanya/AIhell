@@ -23,6 +23,8 @@ The DM / organizer of a D&D group, who needs to find a date that works for the p
 | 005 | As a DM, I can fix any misread dates by hand so the availability is accurate.  |
 
 ### Prepare the Datumprikker poll
+_Deferred (decided 2026-11-30): the DM creates the poll in Datumprikker by hand, so the app does not rank dates or generate poll text for now. Datumprikker is a copy-paste channel, not an API._
+
 | #   | Story                                                                          |
 | --- | ------------------------------------------------------------------------------ |
 | 006 | As a DM, I can see which dates could work, ranked by how many players can attend, so I can pick what to offer. |
@@ -30,9 +32,11 @@ The DM / organizer of a D&D group, who needs to find a date that works for the p
 | 008 | As a DM, I can copy ready-made poll text to paste into Datumprikker so I don't have to retype the dates. |
 
 ### Read the poll results
+_Specified in [spec 003](../specs/003-datumprikker-results-import.md). The DM pastes cells copied from the Datumprikker Excel export; the plain copy of the results page loses the vote icons and is not supported._
+
 | #   | Story                                                                          |
 | --- | ------------------------------------------------------------------------------ |
-| 009 | As a DM, I can paste the results copied from Datumprikker so I don't have to re-enter votes by hand. |
+| 009 | As a DM, I can paste the results exported from Datumprikker so I don't have to re-enter votes by hand. |
 | 010 | As a DM, I can see each player's votes per date, matched to my roster, so I know what they answered. |
 | 011 | As a DM, I can see which players haven't replied so I know who to nudge.       |
 | 012 | As a DM, I can fix any misread votes by hand so the results are accurate.      |

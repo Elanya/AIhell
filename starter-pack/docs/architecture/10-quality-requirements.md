@@ -25,8 +25,14 @@ Quality
 ├── Data separation
 │   ├── Q-12 Parties never mix data
 │   └── Q-13 Pre-parties data is migrated, not lost
-└── Usability
-    └── Q-11 10-player roster set up in under 2 minutes
+├── Usability
+│   └── Q-11 10-player roster set up in under 2 minutes
+└── Planned (spec 003, not built)
+    ├── Q-15 Datumprikker paste of 60 dates and 8 participants within 2 s
+    ├── Q-16 No participant silently dropped
+    ├── Q-17 Paste capped at 60 dates and 8 participants
+    ├── Q-18 Exact full-name matching only
+    └── Q-19 Real export read without hand correction
 ```
 
 ## Quality Scenarios
@@ -50,6 +56,18 @@ Verification status: **Enforced in code** means the rule exists in the source bu
 | Q-13 | Data separation | Data saved before parties existed (keys `dnd-scheduler.roster` and `dnd-scheduler.availability`) is present and the app starts. | Both become the first party, "The party", unchanged. The old keys are removed. The DM loses nothing. | High | 001 FR-021, SC-019, FR-010 | Enforced in code: migration in `loadParties` (`parties.js`) copies each old key to the party's key, then removes it. Checked ad hoc in Node. If storage is blocked during migration, the party starts empty (no data loss, since nothing was moved). Real browser upgrade from old data not verified. |
 | Q-14 | Capacity | The DM creates an 11th party, or a party with an empty, over-50-character or duplicate name. | It is rejected with a message. | Medium | 001 FR-016, FR-020, SC-020 | Enforced in code (`MAX_PARTIES = 10` in `parties.js`, name rules in create/rename, list validation on load). Checked ad hoc in Node and headless Chrome. No committed test. |
 
+### Planned scenarios (spec 003, not built)
+
+[Spec 003](../specs/003-datumprikker-results-import.md) is a Draft and has no code. These scenarios are targets only. Nothing here is verified. Privacy (Q-01) and reload persistence (Q-04) are expected to apply to 003 as well (003 NFR-002, SUC-004).
+
+| ID   | Quality Goal | Scenario | Expected Response | Priority | Source | Verification |
+| ---- | ------------ | -------- | ----------------- | -------- | ------ | ------------ |
+| Q-15 | Performance | The DM pastes an export of up to 60 dates and 8 participants. | The result is shown within 2 seconds. | Low | 003 NFR-001 | Planned. Not built, not measured. |
+| Q-16 | Reliability | A participant in the paste cannot be matched to a player. | Every participant ends up matched, flagged or dismissed, and none are dropped silently (100%). | High | 003 NFR-003, SUC-003 | Planned. Not built. |
+| Q-17 | Capacity | The DM pastes more than 60 dates or 8 participants. | The paste is rejected with a message asking for less. | Medium | 003 NFR-004 | Planned. Not built. |
+| Q-18 | Correctness | A participant is named "Anniek" and the roster has "Anniek van der Helm". | They are different players: matching is on the exact full name only. | High | 003 FR-007 | Planned. Risk: `matchSender` in `availability.js` also accepts a prefix match, so reusing it as is would not meet this. |
+| Q-19 | Accuracy | A real Datumprikker Excel export from the DM's group is pasted. | It is read correctly with no hand correction. | Medium | 003 SUC-002 | Stated only. No real export sample yet, and the accepted vote wordings (for example "Als het moet" as maybe) are unverified (spec 003 open question 1). |
+
 ## Gaps
 
 - No scenario is verified by a committed, repeatable check. No test runner is set up.
@@ -58,4 +76,5 @@ Verification status: **Enforced in code** means the rule exists in the source bu
 - Ad hoc checks (Node scripts, headless Chrome) were run once and not committed, so Q-12 to Q-14 and the rest cannot be rerun after a change.
 - The dark theme (`prefers-color-scheme`) has never been viewed, so readability there is unverified.
 - Migration (Q-13) has not been tried against real data from a real browser profile.
+- Spec 003 quality targets (Q-15 to Q-19) have no code yet. Q-18 conflicts with the current `matchSender` prefix matching, and Q-19 needs a real export sample.
 - Two tabs sharing one `localStorage` give last-write-wins (spec 001 EC-5). This is accepted behaviour, not a quality goal.
