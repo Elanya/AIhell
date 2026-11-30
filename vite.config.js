@@ -3,6 +3,8 @@ import { defineConfig } from 'vite'
 
 // Two pages: the DM's app (index.html) and the standalone voting page (poll.html).
 export default defineConfig({
+  // Relative paths, so the site works from any address, including a GitHub Pages subpath (/AIhell/).
+  base: './',
   build: {
     rollupOptions: {
       input: {
