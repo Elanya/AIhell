@@ -4,6 +4,7 @@
 
 import { STORAGE_KEY as LEGACY_ROSTER_KEY, rosterKey } from './roster.js'
 import { STORAGE_KEY as LEGACY_AVAILABILITY_KEY, availabilityKey } from './availability.js'
+import { pollKey } from './poll.js'
 
 export const STORAGE_KEY = 'dnd-scheduler.parties'
 export const MAX_PARTIES = 10
@@ -131,6 +132,7 @@ export function deletePartyData(storage, id) {
   try {
     storage.removeItem(rosterKey(id))
     storage.removeItem(availabilityKey(id))
+    storage.removeItem(pollKey(id))
   } catch {
     // nothing to clean up if storage is blocked
   }

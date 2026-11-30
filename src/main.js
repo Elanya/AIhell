@@ -1,4 +1,5 @@
 import './style.css'
+import { mountDecor } from './decor.js'
 import {
   MAX_NAME_LENGTH,
   addPlayer,
@@ -17,6 +18,8 @@ import {
 } from './roster.js'
 import { availabilityKey, loadAvailability, reconcile, rematch, saveAvailability } from './availability.js'
 import { pushFeedback, renderAvailability, resetUi } from './availability-ui.js'
+import { loadPoll, pollKey, savePoll, syncPoll } from './poll.js'
+import { pushPollFeedback, renderPoll, resetPollUi } from './poll-ui.js'
 import {
   MAX_NAME_LENGTH as MAX_PARTY_NAME_LENGTH,
   activeParty,
@@ -50,6 +53,7 @@ if (!saveParties(storage, parties) && !message) {
 
 let roster // the open party's roster
 let avail // the open party's availability
+let poll // the open party's date poll
 let partyMode = null // null | 'new' | 'rename': which party form is open
 
 // Keeps availability in step with the roster: drops removed players' data (spec 002, EC-9)
@@ -71,6 +75,18 @@ function loadActive() {
   if (a.error) pushFeedback('error', a.error)
   avail = syncAvailability(a.state)
   if (avail !== a.state) saveAvailability(storage, avail, availabilityKey(id))
+  const p = loadPoll(storage, pollKey(id))
+  if (p.error) pushPollFeedback('error', p.error)
+  poll = syncPoll(p.state, roster)
+  if (poll !== p.state) savePoll(storage, poll, pollKey(id))
+}
+
+function applyPoll(next) {
+  poll = next
+  if (!savePoll(storage, poll, pollKey(parties.activeId))) {
+    pushPollFeedback('error', "Poll changes can't be saved in this browser. They will be lost when you close the app.")
+  }
+  render()
 }
 
 function applyAvailability(next) {
@@ -98,6 +114,11 @@ function commit(result) {
       avail = synced
       saveAvailability(storage, avail, availabilityKey(parties.activeId))
     }
+    const syncedPoll = syncPoll(poll, roster)
+    if (syncedPoll !== poll) {
+      poll = syncedPoll
+      savePoll(storage, poll, pollKey(parties.activeId))
+    }
   }
   render()
 }
@@ -119,6 +140,7 @@ function commitParties(result) {
   }
   if (switched) {
     resetUi() // nothing typed or open for the old party carries over
+    resetPollUi()
     loadActive()
   }
   render()
@@ -217,6 +239,7 @@ function render() {
           : ''
       }
       <section id="availability"></section>
+      <section id="poll"></section>
     </main>
   `
 
@@ -224,6 +247,13 @@ function render() {
     roster,
     state: avail,
     apply: applyAvailability,
+    rerender: render,
+  })
+
+  renderPoll(app.querySelector('#poll'), {
+    roster,
+    state: poll,
+    apply: applyPoll,
     rerender: render,
   })
 
@@ -289,5 +319,6 @@ function render() {
   })
 }
 
+mountDecor()
 loadActive()
 render()

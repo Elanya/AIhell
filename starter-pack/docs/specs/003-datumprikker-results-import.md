@@ -21,7 +21,7 @@
 | --------------- | --------------------------------------------------------------------------- |
 | Feature ID      | 003                                                                         |
 | Stories         | 009, 010, 011, 012                                                          |
-| Status          | Draft                                                                       |
+| Status          | Superseded by [spec 004](004-date-poll.md) (Datumprikker dropped)           |
 | Author          | Elanya                                                                      |
 | Created         | 2026-11-30                                                                  |
 | Last updated    | 2026-11-30                                                                  |

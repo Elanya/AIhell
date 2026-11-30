@@ -20,6 +20,10 @@ The git repo root is `my-project/` (the parent of this `starter-pack/` directory
 | `reader.js` | Rule-based reader of availability statements (English and Dutch). |
 | `availability.js` | Messages, statements and notes per party: import, matching, corrections, load/save. |
 | `availability-ui.js` | Renders the availability section. |
+| `poll.js` | Date poll rules (spec 004): options, poll link, reply codes, exact-name matching, corrections, load/save. No DOM. |
+| `poll-ui.js` | Renders the date poll section for the DM. |
+| `poll-page.js` | The standalone voting page players open from the link (`poll.html`, second page of the same site). No roster, no storage. |
+| `decor.js` | Original inline-SVG fantasy art (wizard, dragon, knight, dice) shown in the side margins on wide screens. Decorative only, no network. |
 | `main.js` | Entry: state, persistence wiring, page render. |
 | `style.css` | Fantasy theme (parchment light, dungeon dark). |
 
@@ -27,7 +31,7 @@ Data is saved in `localStorage`: `dnd-scheduler.parties` plus one roster key and
 
 ### Status
 
-Implemented: specs 001 (roster, beer bribe, parties) and 002 (WhatsApp availability import). Specced but not built: spec 003 (Datumprikker results import, stories 009-012, Draft). Stories 006-008 (preparing the poll) are deferred, and 013-014 are not specced yet. Datumprikker is reached by copy-paste, not by an API: the DM creates the poll by hand and pastes the cells copied from its Excel export into the app (the plain page copy loses the yes/maybe/no icons and is not supported).
+Implemented: specs 001 (roster, beer bribe, parties) and 002 (WhatsApp availability import). Implemented (first version): spec 004 (date poll, stories 007-012): the DM picks dates and blocks, copies a link, players vote on `poll.html` and send back a reply code, and the DM pastes the codes into the app. It replaces spec 003 (Datumprikker import, superseded); Datumprikker is no longer used. Ranking dates from imported availability (story 006) is dropped. Stories 013-014 are not specced yet. The site is not hosted anywhere yet, so the link only works once it is.
 
 ## Commands (run from the repo root)
 
