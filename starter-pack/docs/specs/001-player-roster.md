@@ -39,7 +39,7 @@ The DM keeps a roster of the party's players. Each player is marked essential or
 ### 1.3 Non-Goals
 
 - Reading availability from WhatsApp (stories 003-005).
-- Calculating or ranking dates, and the Datumprikker poll (stories 006-014).
+- Calculating or ranking dates, and the date poll (spec 004) and picking and announcing the date (stories 013-014).
 - Player logins or any player-facing view. Only the DM uses the app.
 - Tracking why a player is unavailable (health, other groups).
 - Sharing the roster across devices or browsers.

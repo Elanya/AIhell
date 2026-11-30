@@ -31,7 +31,7 @@ Data is saved in `localStorage`: `dnd-scheduler.parties` plus one roster key and
 
 ### Status
 
-Implemented: specs 001 (roster, beer bribe, parties) and 002 (WhatsApp availability import). Implemented (first version): spec 004 (date poll, stories 007-012): the DM picks dates and blocks, copies a link, players vote on `poll.html` and send back a reply code, and the DM pastes the codes into the app. It replaces spec 003 (Datumprikker import, superseded); Datumprikker is no longer used. Ranking dates from imported availability (story 006) is dropped. Stories 013-014 are not specced yet. The site is not hosted anywhere yet, so the link only works once it is.
+Implemented: specs 001 (roster, beer bribe, parties) and 002 (WhatsApp availability import). Implemented (first version): spec 004 (date poll, stories 007-012): the DM picks dates and blocks, copies a link, players vote on `poll.html` and send back a reply code, and the DM pastes the codes into the app. It replaces spec 003 (Datumprikker import, superseded); Datumprikker is no longer used. Ranking dates from imported availability (story 006) is dropped. Stories 013-014 are not specced yet. The site is live on GitHub Pages at https://elanya.github.io/AIhell/ (voting page: /poll.html), deployed by `.github/workflows/deploy.yml` on every push to `main`.
 
 ## Commands (run from the repo root)
 

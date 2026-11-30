@@ -6,39 +6,40 @@ Decisions below are evidenced by the code, the specs or the repo-root `CLAUDE.md
 
 | ID      | Decision                                                        | Status   | Date |
 | ------- | --------------------------------------------------------------- | -------- | ---- |
-| ADR-001 | Device-only: no server, no network calls, no third-party services | Accepted | 2026-11-30 (recorded) |
-| ADR-002 | Browser `localStorage` as the only persistence, one roster and one availability key per party | Accepted | 2026-11-30 (recorded) |
+| ADR-001 | Device-only for the DM app: no server, no network calls, no third-party services | Accepted (amended by ADR-012) | 2026-11-30 (recorded) |
+| ADR-002 | Browser `localStorage` as the only persistence, one roster, one availability and one poll key per party | Accepted | 2026-11-30 (recorded) |
 | ADR-003 | Vanilla JavaScript with Vite, no framework, no TypeScript       | Accepted | 2026-11-30 (recorded) |
 | ADR-004 | Rule-based (heuristic) reader for availability statements       | Accepted | 2026-11-30 (recorded) |
 | ADR-005 | Pure state functions plus full-page re-render                   | Accepted | 2026-11-30 (recorded) |
 | ADR-006 | Issue tracker and wiki on GitHub, not Atlassian                 | Accepted | 2026-11-30 (recorded) |
 | ADR-007 | Parties as separate storage namespaces, with migration of the old keys | Accepted | 2026-11-30 (recorded) |
-| ADR-008 | Datumprikker integration by copy-paste both ways, no API or calendar | Decided, not yet built | 2026-11-30 |
+| ADR-008 | Datumprikker integration by copy-paste both ways, no API or calendar | Superseded by ADR-012 | 2026-11-30 |
 | ADR-009 | Beer bribe stored as its own `bribed` flag, not as a role change | Accepted | 2026-11-30 (recorded) |
 | ADR-010 | System fonts only, no web font                                  | Accepted | 2026-11-30 (recorded) |
-| ADR-011 | Exact full-name matching for poll participants (planned, spec 003) | Decided, not yet built | 2026-11-30 (recorded) |
+| ADR-011 | Exact full-name matching for poll participants | Accepted (implemented in `poll.js`) | 2026-11-30 (recorded) |
+| ADR-012 | Own date poll: poll in a link, reply codes via WhatsApp, no server, standalone voting page on GitHub Pages | Accepted | 2026-11-30 |
 
-Dates are when the decision was written down here, not when it was taken (not recorded). All statuses reflect that the code is implemented; the specs themselves are Draft.
+Dates are when the decision was written down here, not when it was taken (not recorded). Statuses reflect the code, except ADR-008 (never built, superseded) (the hosting part of ADR-012 is live). The specs themselves are Draft.
 
 ## ADR-001: Device-only processing
 
-- **Status:** Accepted.
+- **Status:** Accepted. Amended by ADR-012: the voting page is served from a public static host, but still no server code and no runtime network calls.
 - **Context:** The app handles a roster of players and pasted WhatsApp chat text. Specs 001 (NFR-002) and 002 (NFR-002, constraint 9.2) require that this data stays on the DM's device.
 - **Decision:** No backend, no network calls, no outside services. The pasted chat is the only input.
-- **Consequences:** No accounts, sync or sharing between devices. No hosting or deployment is configured. Reading must be done locally (see ADR-004). See [System Scope and Context](03-system-scope-and-context.md) and [Deployment View](07-deployment-view.md).
+- **Consequences:** No accounts, sync or sharing between devices. The DM app itself makes no network calls; the static hosting of the voting page is described in ADR-012. Reading must be done locally (see ADR-004). See [System Scope and Context](03-system-scope-and-context.md) and [Deployment View](07-deployment-view.md).
 
 ## ADR-002: Browser localStorage for persistence
 
 - **Status:** Accepted.
 - **Context:** Data must survive reloads and stay on the device (ADR-001). The DM can keep several parties (ADR-007).
-- **Decision:** `dnd-scheduler.parties` (`src/parties.js`) holds the list of parties and which is open. Each party has its own roster key, `dnd-scheduler.roster.<partyId>` (`rosterKey` in `src/roster.js`), and availability key, `dnd-scheduler.availability.<partyId>` (`availabilityKey` in `src/availability.js`). `loadRoster`/`saveRoster` and `loadAvailability`/`saveAvailability` take an optional storage key. Loaded data is validated; unreadable, invalid or blocked storage gives an empty state plus a message, and a failed save shows a warning (spec 001 NFR-003).
-- **Consequences:** Data is per browser and per device. Deleting a party removes its two keys (`deletePartyData`). Two open tabs share one store and the last save wins (spec 001 EC-5). Why localStorage over alternatives: rationale not recorded.
+- **Decision:** `dnd-scheduler.parties` (`src/parties.js`) holds the list of parties and which is open. Each party has its own roster key, `dnd-scheduler.roster.<partyId>` (`rosterKey` in `src/roster.js`), availability key, `dnd-scheduler.availability.<partyId>` (`availabilityKey` in `src/availability.js`) and poll key, `dnd-scheduler.poll.<partyId>` (`pollKey` in `src/poll.js`). `loadRoster`/`saveRoster` and `loadAvailability`/`saveAvailability` take an optional storage key. Loaded data is validated; unreadable, invalid or blocked storage gives an empty state plus a message, and a failed save shows a warning (spec 001 NFR-003).
+- **Consequences:** Data is per browser and per device. Deleting a party removes its keys, including the poll (`deletePartyData`). Two open tabs share one store and the last save wins (spec 001 EC-5). Why localStorage over alternatives: rationale not recorded.
 
 ## ADR-003: Vanilla JavaScript and Vite
 
 - **Status:** Accepted.
 - **Context:** The repo is a Vite vanilla scaffold (`package.json`: Vite `^8.4.0` as the only dev dependency, ES modules).
-- **Decision:** No UI framework, no TypeScript, no linter, no test runner, no `vite.config`. `src/main.js` renders via `innerHTML`.
+- **Decision:** No UI framework, no TypeScript, no linter, no test runner. `vite.config.js` only sets `base: './'` and builds two pages (`index.html`, `poll.html`). `src/main.js` renders via `innerHTML`.
 - **Consequences:** Minimal dependencies and tooling. No automated tests exist. Rationale not recorded.
 
 ## ADR-004: Rule-based availability reader (English and Dutch)
@@ -71,17 +72,18 @@ Dates are when the decision was written down here, not when it was taken (not re
 
 ## ADR-008: Datumprikker by copy-paste both ways
 
-- **Status:** Decided, not yet built. Spec 003 (stories 009-012) is Draft; stories 006-008 are deferred and 013-014 are not specced. No code exists.
-- **Context:** The date is to be agreed through Datumprikker.nl. The app must keep working without a backend and without data leaving the device (ADR-001; spec 003 NFR-002). The DM made this decision on 2026-11-30 (spec 003, 9.1). Copying the Datumprikker results page loses the yes/maybe/no icons, so only the Excel export carries readable votes (spec 003, 1.1).
-- **Decision:** Copy-paste both ways, no Datumprikker API and no calendar integration. The DM copies poll text from the app into Datumprikker (stories 006-008, deferred), pastes cells copied from the Datumprikker Excel export back (spec 003), then picks the date and copies an announcement for WhatsApp (013-014, not specced). A plain copy of the results page is not supported; neither is uploading an .xlsx or .csv file. Scope in spec 003: whole-day options only, exact full-name matching, one poll per party, at most 60 dates and 8 participants.
-- **Consequences:** No network calls and no accounts, so ADR-001 stays intact. The DM does the copying by hand. A new reader for pasted results is planned (spec 003, 9.3). Open question: no real export sample exists yet, so the accepted vote wordings (e.g. `Als het moet`) are unverified (spec 003, open question 1). Reason for choosing copy-paste over an API beyond the above: rationale not recorded. See [System Scope and Context](03-system-scope-and-context.md).
+- **Status:** Superseded by ADR-012 (2026-11-30). Never built; no code exists. Spec 003 is "Superseded by spec 004".
+- **Context:** The date was to be agreed through Datumprikker.nl, keeping the app free of a backend and of data leaving the device (ADR-001). Copying the Datumprikker results page loses the yes/maybe/no icons, so only the Excel export carried readable votes (spec 003, 1.1).
+- **Decision (original):** Copy-paste both ways, no Datumprikker API and no calendar integration: poll text copied into Datumprikker, results pasted back from the Excel export, then an announcement copied to WhatsApp.
+- **Why superseded:** Decided on 2026-11-30. The vote icons do not survive copying, and the DM chose to build the app's own poll instead. Further reasoning: rationale not recorded.
+- **Consequences:** Datumprikker is no longer used by the app. Its exact full-name matching rule lives on in ADR-011. See [System Scope and Context](03-system-scope-and-context.md).
 
-## ADR-011: Exact full-name matching for poll participants (planned)
+## ADR-011: Exact full-name matching for poll participants
 
-- **Status:** Decided in spec 003, not built. Conflicts with current code.
-- **Context:** Spec 003 FR-007 and FR-010 require that a participant matches a roster player only on an exact full-name match, and that no match or several matches are flagged, never guessed ("Anniek" and "Anniek van der Helm" are different players).
-- **Decision:** Exact full-name matching for Datumprikker participants.
-- **Consequences:** `matchSender` in `src/availability.js` (used for WhatsApp senders, spec 002) also accepts a prefix match, so reusing it as is would not meet FR-007; a separate or stricter matcher is needed. Why exact matching was chosen: rationale not recorded.
+- **Status:** Accepted. Implemented as `matchName` in `src/poll.js`.
+- **Context:** Spec 003 FR-007 and FR-010 (now superseded; the rule was carried into the date poll, spec 004) require that a participant matches a roster player only on an exact full-name match, and that no match or several matches are flagged, never guessed ("Anniek" and "Anniek van der Helm" are different players).
+- **Decision:** `matchName` compares names after normalising (trim, collapse spaces, case-insensitive, NFC). Zero or several matches flag the reply for the DM; nothing is guessed.
+- **Consequences:** `matchSender` in `src/availability.js` (WhatsApp senders, spec 002 EC-8) still accepts prefix matches. The two matchers differ deliberately: the poll does not use `matchSender`. Why exact matching was chosen beyond the Anniek case: rationale not recorded.
 
 ## ADR-009: Beer bribe as its own flag
 
@@ -96,3 +98,19 @@ Dates are when the decision was written down here, not when it was taken (not re
 - **Context:** The fantasy theme in `src/style.css` needs a serif look. ADR-001 forbids third-party services.
 - **Decision:** A system serif stack (`Palatino Linotype`, Palatino, `Book Antiqua`, `URW Palladio L`, Georgia, serif). No `@font-face`, no web font, no font request (`index.html` links only the local favicon).
 - **Consequences:** No network request for fonts; appearance varies by operating system. Reason beyond this: rationale not recorded.
+
+## ADR-012: Own date poll in a link, reply codes via WhatsApp
+
+- **Status:** Accepted for the code (spec 004, implemented as a first version). Hosting is live: `.github/workflows/deploy.yml` deploys to GitHub Pages, which the repo owner switched on on 2026-11-30.
+- **Context:** Supersedes ADR-008 (decided 2026-11-30). Players must be able to vote without an account and without a server (ADR-001). See [`../specs/004-date-poll.md`](../specs/004-date-poll.md).
+- **Decision:**
+  - The poll lives in a link: `encodePoll`/`pollLink` in `src/poll.js` put the options (base64url JSON) in the URL hash, which is never sent to a server.
+  - Players open the link on a second standalone page, `poll.html` (entry `src/poll-page.js`), enter a name, answer yes/maybe/no on every option and get a reply code (`DND1.<poll id>.<payload>`) to send to the DM via WhatsApp. The page has no roster, no storage and no network.
+  - The DM pastes codes (or a whole chat) into the app; `importReplies` matches names with ADR-011. The poll and replies are stored per party under `dnd-scheduler.poll.<partyId>` (ADR-002).
+  - Hosting: static files only. `deploy.yml` builds with Node 22 and deploys `dist/` to GitHub Pages on every push to `main` (and manually). Intended address `https://elanya.github.io/AIhell/` (voting page `poll.html`). `vite.config.js` sets `base: './'` so the build works from a subpath.
+- **Consequences:**
+  - No server or database; the DM app still makes no network calls.
+  - Reply codes are not signed: the name is self-declared, so anyone with the link can send a code under another player's name. Mitigation is only the DM's review and corrections.
+  - The poll id is a hash of the options, so changing options drops replies of the old poll.
+  - The flow was checked with throwaway Node scripts for `poll.js` only; the voting page was not clicked through end to end in a browser.
+  - Why a link plus codes rather than other options: rationale not recorded. See [Deployment View](07-deployment-view.md) and [Runtime View](06-runtime-view.md).

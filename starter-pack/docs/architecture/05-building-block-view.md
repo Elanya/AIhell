@@ -2,49 +2,73 @@
 
 ## Level 1: Overall System
 
-The app is a single browser page with no server. Everything lives in `src/`; the blocks below are ES modules (plus one stylesheet). Dependencies were verified from the `import` statements. The dependency graph is acyclic.
+The app has no server. Everything lives in `src/`; the blocks below are ES modules (plus one stylesheet). There are two entry pages, both built by Vite (`vite.config.js`, `base: './'`):
+
+- `index.html` loads `src/main.js`: the DM app (roster, availability, date poll).
+- `poll.html` loads `src/poll-page.js`: the standalone voting page that players open from the poll link.
+
+Dependencies were verified from the `import` statements. The dependency graph is acyclic.
 
 ```mermaid
 flowchart TD
-    main["main.js"] --> roster["roster.js"]
+    indexhtml["index.html"] --> main["main.js"]
+    pollhtml["poll.html"] --> pollpage["poll-page.js"]
+    main --> roster["roster.js"]
     main --> avail["availability.js"]
     main --> ui["availability-ui.js"]
     main --> parties["parties.js"]
+    main --> poll["poll.js"]
+    main --> pollui["poll-ui.js"]
+    main --> decor["decor.js"]
     main --> css["style.css"]
+    pollpage --> css
+    pollpage --> poll
+    pollpage --> dates["dates.js"]
+    pollui --> poll
+    pollui --> dates
     parties --> roster
     parties --> avail
+    parties --> poll
     ui --> avail
     ui --> roster
-    ui --> dates["dates.js"]
+    ui --> dates
     avail --> chat["chat.js"]
     avail --> dates
     avail --> reader["reader.js"]
     reader --> dates
+    poll --> dates
     main -. "localStorage" .-> store[("Browser localStorage")]
 ```
 
 | Building Block | Responsibility | Depends on |
 | -------------- | -------------- | ---------- |
-| `src/main.js` | App entry. Holds the parties list plus the open party's roster and availability state, wires persistence (loads on start, saves after changes), renders the page (party bar with select, New party, Delete party; editable party heading) via `innerHTML` and re-renders after each change. On a party switch it calls `resetUi()` and reloads that party's data. Keeps availability in step with the roster (`syncAvailability` = `reconcile` + `rematch`). Guards blocked `localStorage` (`getStorage`) and owns the `escapeHtml` helper; the roster form and session size are rendered here too. | `roster.js`, `availability.js`, `availability-ui.js`, `parties.js`, `style.css` |
-| `src/parties.js` | The list of parties (up to `MAX_PARTIES` = 10) and which one is open: `createParty`, `renameParty`, `switchParty`, `deleteParty`, `activeParty`, `loadParties` / `saveParties` (key `dnd-scheduler.parties`) and `deletePartyData` (removes a party's roster and availability keys). `loadParties` migrates data saved before parties existed into a first party, "The party", and removes the old keys. Pure state functions, no DOM. | `roster.js`, `availability.js` (storage key helpers) |
+| `index.html` | Entry page of the DM app; loads `src/main.js`. | `src/main.js` |
+| `poll.html` | Entry page of the voting page; loads `src/poll-page.js`. | `src/poll-page.js` |
+| `src/main.js` | App entry. Holds the parties list plus the open party's roster, availability and poll state, wires persistence (loads on start, saves after changes), renders the page (party bar, editable party heading, roster form, availability section, then `<section id="poll">`) via `innerHTML` and re-renders after each change. On a party switch it calls `resetUi()` / `resetPollUi()` and reloads that party's data. Keeps availability and the poll in step with the roster (`syncAvailability` = `reconcile` + `rematch`; `syncPoll` after roster changes). Calls `mountDecor()` once. Guards blocked `localStorage` (`getStorage`) and owns the `escapeHtml` helper. | `roster.js`, `availability.js`, `availability-ui.js`, `poll.js`, `poll-ui.js`, `parties.js`, `decor.js`, `style.css` |
+| `src/parties.js` | The list of parties (up to `MAX_PARTIES` = 10) and which one is open: `createParty`, `renameParty`, `switchParty`, `deleteParty`, `activeParty`, `loadParties` / `saveParties` (key `dnd-scheduler.parties`) and `deletePartyData` (removes a party's roster, availability and poll keys). `loadParties` migrates data saved before parties existed into a first party, "The party", and removes the old keys. Pure state functions, no DOM. | `roster.js`, `availability.js`, `poll.js` (storage key helpers) |
 | `src/roster.js` | Pure roster rules: add/remove player, essential/optional role, beer bribe (`setBribed`; `isEssential` is true for an essential role or a bribed player, the stored role is kept), allowed missing, minimum required, tolerance warning. Load/save helpers take an optional storage key; `rosterKey(partyId)` gives the per-party key (`dnd-scheduler.roster.<partyId>`; the bare `dnd-scheduler.roster` is the legacy key). See [spec 001](../specs/001-player-roster.md). | nothing |
-| `src/availability.js` | Availability state (messages, statements, notes): sender matching, import with de-duplication, assign/dismiss, corrections, `deleteNote` (dismiss an unresolved note), reconcile on player removal, re-match when a player is (re-)added, validation, load/save with an optional key; `availabilityKey(partyId)` gives the per-party key (`dnd-scheduler.availability.<partyId>`; the bare key is the legacy one). See [spec 002](../specs/002-whatsapp-availability-import.md). | `chat.js`, `dates.js`, `reader.js` |
-| `src/availability-ui.js` | Renders the availability section (paste, review, edit forms) and wires its events; unresolved notes offer "Add a statement" (opens the add-by-hand form) and "Dismiss" (`deleteNote`). Dates are shown and typed as dd-mm-yyyy (`toDMY` / `parseDMY`); the statement editor's From/To fields are native date pickers. Keeps transient UI state (feedback, paste text, editing id) across re-renders; `resetUi()` clears it when the party changes. Uses `isEssential` for display. | `availability.js`, `roster.js`, `dates.js` |
+| `src/availability.js` | Availability state (messages, statements, notes): sender matching (`matchSender`, accepts prefix matches), import with de-duplication, assign/dismiss, corrections, `deleteNote`, reconcile on player removal, re-match when a player is (re-)added, validation, load/save with an optional key; `availabilityKey(partyId)` gives the per-party key. See [spec 002](../specs/002-whatsapp-availability-import.md). | `chat.js`, `dates.js`, `reader.js` |
+| `src/availability-ui.js` | Renders the availability section (paste, review, edit forms) and wires its events; unresolved notes offer "Add a statement" and "Dismiss". Dates are shown and typed as dd-mm-yyyy. Keeps transient UI state across re-renders; `resetUi()` clears it when the party changes. | `availability.js`, `roster.js`, `dates.js` |
+| `src/poll.js` | Pure rules of the date poll, no DOM (see Level 2). Options, poll id, link and reply-code encoding, exact name matching, reply import, DM corrections, sync with the roster, load/save (key `dnd-scheduler.poll.<partyId>`). See [spec 004](../specs/004-date-poll.md). | `dates.js` |
+| `src/poll-ui.js` | Renders the "Date poll" section for the DM and wires its events: add dates or ranges, option list, poll link with copy button, paste reply codes (or a whole chat), flagged names (assign/dismiss), votes table with editable cells, a "can come" row and a "not replied yet" list. Keeps transient UI state; `resetPollUi()` clears it on a party switch. | `poll.js`, `dates.js` |
+| `src/poll-page.js` | The standalone voting page (`poll.html`). Reads the poll from the URL hash, asks for a name, requires yes/maybe/no on every option and shows a reply code with a copy button. No roster, no storage, no network. | `poll.js`, `dates.js`, `style.css` |
+| `src/decor.js` | Margin art: original inline-SVG fantasy figures (wizard, d20 and d6, dragon, knight) mounted once by `mountDecor()` into `.decor` side columns. Shown only at widths of 1180px and up, `aria-hidden`, no pointer events; colours come from `--d-*` CSS variables so it follows the light/dark theme. No external images. | nothing |
 | `src/chat.js` | Parses pasted WhatsApp chat text into messages (capped at `MAX_MESSAGES` = 2000). | nothing |
 | `src/reader.js` | Rule-based reader that extracts availability statements from message text (English and Dutch). Heuristic, not exact. | `dates.js` |
 | `src/dates.js` | Planning window (6 months ahead), ISO date helpers (stored format yyyy-mm-dd), dd-mm-yyyy conversion (`toDMY`, `parseDMY`), day/night blocks, coverage expansion and description. | nothing |
-| `src/style.css` | All styling: fantasy theme, parchment light and candlelit dark via `prefers-color-scheme`, system serif fonts only. The dark theme has not been viewed visually. | nothing |
+| `src/style.css` | All styling: fantasy theme, parchment light and candlelit dark via `prefers-color-scheme`, system fonts only, margin-art and poll/voting-page styles. The dark theme has not been viewed visually. | nothing |
 
 Design rules visible in the structure:
 
-- Domain modules (`roster.js`, `availability.js`, `parties.js`, `chat.js`, `reader.js`, `dates.js`) do not touch the DOM. Only `main.js` and `availability-ui.js` render.
-- Mutators in `roster.js`, `availability.js` and `parties.js` return new state and never mutate their input. `main.js` owns the current state.
-- Storage is passed in as a parameter to the load/save functions (`loadRoster(storage, key)`, `saveAvailability(storage, state, key)`, `loadParties(storage)`); only `main.js` obtains `window.localStorage`. Per-party keys come from `rosterKey(id)` and `availabilityKey(id)`; see [Cross-cutting Concepts](08-cross-cutting-concepts.md).
-- No external interfaces: no network calls. See [Context and Scope](03-system-scope-and-context.md).
+- Domain modules (`roster.js`, `availability.js`, `parties.js`, `poll.js`, `chat.js`, `reader.js`, `dates.js`) do not touch the DOM. Only `main.js`, `availability-ui.js`, `poll-ui.js`, `poll-page.js` and `decor.js` render.
+- Mutators in `roster.js`, `availability.js`, `parties.js` and `poll.js` return new state and never mutate their input. `main.js` owns the current state.
+- Storage is passed in as a parameter to the load/save functions (`loadRoster(storage, key)`, `saveAvailability(storage, state, key)`, `savePoll(storage, state, key)`, `loadParties(storage)`); only `main.js` obtains `window.localStorage`. The voting page uses no storage. Per-party keys come from `rosterKey(id)`, `availabilityKey(id)` and `pollKey(id)`; see [Cross-cutting Concepts](08-cross-cutting-concepts.md).
+- The two chat-name matchers differ on purpose: `matchSender` (availability) accepts prefix matches, `matchName` (poll) accepts only an exact full name, so "Anniek" is never taken for "Anniek van der Helm".
+- No external interfaces at runtime: no network calls. See [Context and Scope](03-system-scope-and-context.md).
 
 ## Level 2: Component Details
 
-Only the availability import is decomposed, since it is the one block with a real internal pipeline. `roster.js` and the others are flat collections of functions.
+Only the two blocks with a real internal flow are decomposed: the availability import and the date poll. `roster.js` and the others are flat collections of functions.
 
 ### Availability import (`availability.js`, `chat.js`, `reader.js`, `dates.js`, `availability-ui.js`)
 
@@ -69,19 +93,37 @@ flowchart LR
     view -- "corrections" --> state
 ```
 
-Interfaces to the rest of the app: `main.js` calls `loadAvailability`, `saveAvailability` (with `availabilityKey(partyId)`), `reconcile` and `rematch`, and `renderAvailability` / `pushFeedback` / `resetUi` from `availability-ui.js`. Unresolved notes can be dismissed with `deleteNote` or turned into a hand-added statement from the UI. Roster changes reach this block through `reconcile` (drop data of removed players) and `rematch` (flagged messages when a matching player is added again).
+Interfaces to the rest of the app: `main.js` calls `loadAvailability`, `saveAvailability` (with `availabilityKey(partyId)`), `reconcile` and `rematch`, and `renderAvailability` / `pushFeedback` / `resetUi` from `availability-ui.js`. Roster changes reach this block through `reconcile` (drop data of removed players) and `rematch` (flagged messages when a matching player is added again).
 
-### Planned (spec 003, not built)
+### Date poll (`poll.js`, `poll-ui.js`, `poll-page.js`)
 
-Nothing below exists in `src/` yet. [Spec 003](../specs/003-datumprikker-results-import.md) (Draft, stories 009-012) plans two new blocks:
+Purpose: let the DM offer dates and collect each player's yes/maybe/no without a server ([spec 004](../specs/004-date-poll.md)). One poll per party. The poll itself travels in the link (URL hash) and the answers travel back as reply codes pasted by the DM; the imported availability of spec 002 is not used by the poll.
 
-| Planned block | Intended responsibility |
-| ------------- | ----------------------- |
-| Poll-results reader (new module, name not yet decided) | Parses cells the DM pastes from the Datumprikker Excel export (whole-day options only; a plain copy of the results page is not supported) into participants and their yes/maybe/no votes per date. Limits: 60 dates, 8 participants. |
-| Poll-results store (name not yet decided) | Keeps one poll per party, loaded and saved per party like the other state, and matches participants to roster players by exact full name. |
+Responsibilities inside `poll.js`:
 
-Risk: the existing `matchSender` in `availability.js` also accepts prefix matches, which spec 003 FR-007 (exact full-name matching only) does not allow, so it cannot be reused as is. See [Risks and Technical Debt](11-risks-and-technical-debt.md).
+| Part | Functions |
+| ---- | --------- |
+| Options (date plus day/night block, max `MAX_OPTIONS` = 30, within the planning window) | `addOption`, `addRange` (optional weekday filter), `removeOption` |
+| Poll id and link | `pollId` (hash of the options, so changing options drops the replies of the old poll), `encodePoll` / `decodePoll`, `pollLink` |
+| Reply codes (`DND1.<poll id>.<payload>`) | `encodeReply`, `decodeReply`, `findCodes` |
+| Name matching | `matchName`: exact full-name match after normalisation; zero or several matches flag the reply, never a guess |
+| Import and corrections | `importReplies` (ignores codes of other polls and already-read or older codes; a newer code replaces an older one), `assignReply`, `dismissReply`, `setVote`, `hasReplied`, `replyOf` |
+| Roster sync | `syncPoll` (a removed player flags the reply; a flagged reply matching exactly one player is re-matched) |
+| Persistence | `loadPoll` / `savePoll` with validation, `pollKey(partyId)` |
+
+```mermaid
+flowchart LR
+    dm["DM: poll-ui.js"] -- "options" --> poll["poll.js"]
+    poll -- "pollLink (URL hash)" --> link["Poll link"]
+    link -- "WhatsApp" --> page["poll-page.js"]
+    page -- "encodeReply" --> code["Reply code"]
+    code -- "WhatsApp, paste" --> dm
+    dm -- "importReplies, matchName" --> poll
+    poll --> view["Votes table in poll-ui.js"]
+```
+
+Interfaces to the rest of the app: `main.js` calls `loadPoll` / `savePoll` (with `pollKey(partyId)`), `syncPoll` after roster changes and `renderPoll` / `pushPollFeedback` / `resetPollUi` from `poll-ui.js`. `parties.js` uses `pollKey` so `deletePartyData` also removes the poll. `poll-page.js` uses only `decodePoll`, `encodeReply`, `pollId` and `MAX_NAME_LENGTH` from `poll.js`, and shares no state with the DM app. Reply codes are not signed, so the name in a code is self-declared; see [Risks and Technical Debt](11-risks-and-technical-debt.md).
 
 ## Level 3: Internal Structure (if needed)
 
-Not needed at this stage. Stories 006-008 (preparing the poll) are deferred and 013-014 (picking and announcing the date) are not specced; add blocks here when they are built.
+Not needed at this stage. Stories 013-014 (picking and announcing the date) are not specced; add blocks here when they are built.

@@ -189,7 +189,7 @@ This builds on Player and Party (spec 001) and the availability and block rules 
 | ID      | Criterion                                                                                       |
 | ------- | ----------------------------------------------------------------------------------------------- |
 | SUC-001 | All acceptance scenarios (SC-002 to SC-008) pass.                                               |
-| SUC-002 | A DM can go from ranked dates to a pasted link to read replies without typing a date or a vote. |
+| SUC-002 | A DM can go from picking dates to a pasted link to reading the replies without retyping a date or a vote. |
 | SUC-003 | 100% of pasted codes end up read, flagged or ignored, and none are lost silently.               |
 
 ## 9. Dependencies and Constraints
@@ -216,7 +216,7 @@ This builds on Player and Party (spec 001) and the availability and block rules 
 
 | #   | Question                                                                                                              | Owner  | Status | Resolution |
 | --- | --------------------------------------------------------------------------------------------------------------------- | ------ | ------ | ---------- |
-| 1   | Where is the site hosted (for example GitHub Pages)? The link works only once the app and `poll.html` are on a public address.                          | Elanya | Open   |            |
+| 1   | Where is the site hosted (for example GitHub Pages)? The link works only once the app and `poll.html` are on a public address.                          | Elanya | Closed | GitHub Pages, live at https://elanya.github.io/AIhell/ |
 | 2   | Ranking by availability (tentative counts 0.5) is dropped.                                                            | Elanya | Closed | Dropped    |
 | 3   | Should the DM also be able to paste a whole WhatsApp chat to find codes (FR-007)?                                      | Elanya | Closed | Yes, built |
 

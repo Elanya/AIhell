@@ -1,74 +1,80 @@
 # 3. System Scope and Context
 
-The system is a single-page browser app that helps a Dungeon Master (DM) keep one or more parties (up to 10), each with a player roster, and read player availability out of pasted WhatsApp chat text. It has no backend and no external systems. See [Introduction and Goals](01-introduction-and-goals.md) for the goals and the specs `../specs/001-player-roster.md` and `../specs/002-whatsapp-availability-import.md` for the features.
+The system is a browser-only app with two pages. The DM page (`index.html`) lets a Dungeon Master (DM) keep one or more parties (up to 10), each with a player roster, read player availability out of pasted WhatsApp chat text, and build a date poll. The voting page (`poll.html`) is opened by players from a link and produces a reply code. There is no backend and no external system. See [Introduction and Goals](01-introduction-and-goals.md) for the goals and the specs `../specs/001-player-roster.md`, `../specs/002-whatsapp-availability-import.md` and `../specs/004-date-poll.md` for the features.
 
 ## Business Context
 
-The only actor is the DM. WhatsApp is a source of text, not a connected system: the DM copies chat text by hand and pastes it in. Datumprikker.nl is planned to be used the same way in both directions (see below), but is not built.
+Two kinds of people use the system: the DM (on the DM page) and the players (on the voting page). WhatsApp is the only channel between them, and it is not connected to the system: the DM and the players copy and paste text by hand. Datumprikker.nl is no longer used; the earlier plan (spec 003) was replaced by the app's own date poll (spec 004).
 
 ```mermaid
 flowchart LR
     DM([Dungeon Master])
+    P([Players])
     WA[WhatsApp group chat<br/>outside the system]
-    App[D&D Scheduler<br/>browser app]
+    App[D&D Scheduler<br/>DM page]
+    Vote[Voting page<br/>poll.html]
 
-    WA -. "DM copies text manually" .-> DM
-    DM -- "party names, player names, roster rules,<br/>pasted chat text, corrections" --> App
-    App -- "roster warnings, parsed messages,<br/>detected availability, notes" --> DM
+    WA -. "DM copies chat text" .-> DM
+    DM -- "roster, pasted chat text,<br/>pasted reply codes, corrections" --> App
+    App -- "warnings, availability,<br/>poll link, votes table" --> DM
+    DM -. "DM pastes poll link into chat" .-> WA
+    WA -. "players open the link" .-> P
+    P -- "name and yes/maybe/no per option" --> Vote
+    Vote -- "reply code" --> P
+    P -. "players paste reply code into chat" .-> WA
 ```
 
 | Communication Partner | Inputs | Outputs |
 | --------------------- | ------ | ------- |
-| Dungeon Master (user) | Parties (create, rename, switch, delete), players (add/remove, essential or optional, "bribed with beer"), allowed-missing setting, pasted WhatsApp chat text, assignment or dismissal of unmatched senders, unresolved notes dismissed or turned into hand-added statements, corrections to detected statements, dates typed as dd-mm-yyyy | Roster with warning when too few essential players are available (the minimum required is derived from roster size and allowed-missing), parsed messages with detected availability (English and Dutch), notes, load/save messages |
-| WhatsApp (chat source) | None. Not connected | None. Only the DM's manual copy and paste links it to the system |
-| Datumprikker.nl (poll service) | **Planned, not built.** Poll results: the DM pastes cells copied from the Datumprikker Excel export (specced as draft in `../specs/003-datumprikker-results-import.md`, stories 009-012). A plain copy of the results page loses the yes/maybe/no icons and is not supported | **Planned, not built.** Poll text the DM copies out of the app and pastes into Datumprikker (stories 006-008, deferred, no spec). Not connected: no API call, only the DM's manual copy and paste |
+| Dungeon Master (user of the DM page) | Parties (create, rename, switch, delete), players (add/remove, essential or optional, "bribed with beer"), allowed-missing setting, pasted WhatsApp chat text, assignment or dismissal of unmatched senders, notes dismissed or turned into statements, corrections, poll dates or ranges (dd-mm-yyyy, day or night block), pasted reply codes (or a whole chat), assignment or dismissal of flagged names, edited votes | Roster with warning when too few essential players are available, parsed messages with detected availability (English and Dutch), notes, poll link (with copy button), votes table with a "can come" row, list of players who have not replied |
+| Players (users of the voting page) | Their name and a yes/maybe/no answer for every poll option | A reply code `DND1.<poll id>.<payload>` with a copy button, which the player sends back through WhatsApp |
+| WhatsApp (channel and chat source) | None. Not connected | None. Only manual copy and paste: the DM copies chat text and reply codes in, and pastes the poll link out |
 
-### Planned: Datumprikker.nl via copy-paste
-
-Decision recorded in the story map: Datumprikker.nl is used by copy-paste both ways, with no API, no backend, and nothing leaving the device other than what the DM pastes by hand. Spec 003 (Draft) covers only the inbound results import: whole-day options, one poll per party, exact full-name matching of participants to roster players. Stories 013-014 are not specced. Nothing of this exists in `src/` yet.
-
-```mermaid
-flowchart LR
-    DM([DM])
-    App[D&D Scheduler<br/>browser app]
-    DP[Datumprikker.nl<br/>outside the system]
-
-    App -. "PLANNED: poll text" .-> DM
-    DM -. "PLANNED: DM pastes poll text" .-> DP
-    DP -. "PLANNED: DM copies cells from Excel export" .-> DM
-    DM -. "PLANNED: pasted results" .-> App
-```
+The poll travels in the link (URL hash) and the replies travel in the reply codes, so no server holds either. Reply codes are not signed: the name in a code is self-declared, so anyone with the link can send a code under another player's name. The DM's review and corrections are the only mitigation (see [Risks and Technical Debt](11-risks-and-technical-debt.md)).
 
 ## Technical Context
 
-Everything runs in the user's browser. Source is served as static files by Vite (`npm run dev`, `npm run build`, `npm run preview`); no hosting is configured in the repo. Chat text and everything extracted from it stay on the device (NFR-002 in both specs). The fantasy theme uses system fonts only, so the page makes no font or other network request.
+Everything runs in the user's browser. The built files (`index.html`, `poll.html` and assets in `dist/`) are static and are meant to be published on GitHub Pages so players can open the voting page. The page makes no runtime network request: no fetch, XHR or WebSocket, system fonts only, no external images. Chat text, rosters, availability and polls stay on the DM's device (NFR-002 in the specs); the poll options only leave it inside the link the DM chooses to share.
 
 ```mermaid
 flowchart LR
     DM([DM])
-    subgraph Browser
-        UI[index.html + src/main.js<br/>UI via innerHTML]
+    P([Player])
+    subgraph Host["GitHub Pages (static files)"]
+        Files[index.html, poll.html, assets]
+    end
+    subgraph DMB["DM's browser"]
+        UI[index.html + src/main.js]
         LS[(localStorage)]
     end
+    subgraph PB["Player's browser"]
+        Vote[poll.html + src/poll-page.js]
+    end
 
-    DM -- "keyboard, mouse, paste into textarea" --> UI
+    Files -. "page load only" .-> UI
+    Files -. "page load only" .-> Vote
+    DM -- "keyboard, mouse, paste" --> UI
     UI -- "read/write JSON" --> LS
+    P -- "name and answers" --> Vote
+    Vote -. "poll read from URL hash, nothing sent" .- Files
 ```
 
 | Technical Interface | Description |
 | ------------------- | ----------- |
-| Browser UI (DOM) | Page rendered by `src/main.js` and `src/availability-ui.js`, including the party bar and party heading. Chat text enters through a plain `<textarea>` the DM pastes into |
-| Browser `localStorage` | Per-party layout. `dnd-scheduler.parties` (`src/parties.js`) holds the list of parties and which is open. Each party has its own roster key `dnd-scheduler.roster.<partyId>` (`rosterKey` in `src/roster.js`) and availability key `dnd-scheduler.availability.<partyId>` (`availabilityKey` in `src/availability.js`). Data saved before parties existed (the old keys `dnd-scheduler.roster` and `dnd-scheduler.availability`) is moved into the first party, "The party", and the old keys are removed. Deleting a party removes its two keys. JSON, validated on load. Invalid or unreadable data gives an empty state plus a message; a failed save shows a warning. Two open tabs share the same storage, last save wins |
-| Static file delivery | Vite dev server or build output in `dist/` only delivers the app. No runtime dependency on it afterwards |
+| Browser UI (DOM) | DM page rendered by `src/main.js`, `src/availability-ui.js` and `src/poll-ui.js`; voting page rendered by `src/poll-page.js`. Chat text and reply codes enter through plain `<textarea>` or input fields. The copy buttons use `navigator.clipboard` |
+| Browser `localStorage` (DM page only) | `dnd-scheduler.parties` holds the list of parties and which is open. Each party has `dnd-scheduler.roster.<partyId>`, `dnd-scheduler.availability.<partyId>` and `dnd-scheduler.poll.<partyId>` (one poll per party: options, replies, seq). Data saved before parties existed is moved into the first party, "The party". Deleting a party removes its keys, including the poll key. JSON, validated on load; invalid data gives an empty state plus a message; a failed save shows a warning. Two open tabs share the same storage, last save wins. The voting page uses no storage |
+| URL hash (poll link) | The poll (options) is base64url JSON in the hash of the `poll.html` link, built by `pollLink` in `src/poll.js`. The hash is never sent to a server |
+| Reply code (text) | `DND1.<8-hex poll id>.<base64url JSON>` with name, yes/maybe/no answers and time. Produced by the voting page, read by `importReplies` on the DM page. A code for another poll is ignored |
+| Static hosting (GitHub Pages) | `.github/workflows/deploy.yml` builds with Node 22 and deploys `dist/` on every push to `main` (and manually). Live address: `https://elanya.github.io/AIhell/`, voting page `https://elanya.github.io/AIhell/poll.html`. `vite.config.js` sets `base: './'` so the app works from that subpath. GitHub Pages is switched on and both pages answer (checked 2026-11-30). Hosting only delivers files; there is no runtime dependency on it afterwards |
 
 ### Interfaces that do NOT exist
 
-- No network calls: no `fetch`, XHR or WebSocket in `src/`. No server, API or database.
-- No WhatsApp integration (no API, bot, or live connection). Input is manual paste only.
-- No Datumprikker.nl integration: no API call and no poll text generation or result reading yet (spec 003 is a draft). The planned channel is manual copy-paste only, never an API.
+- No server, no database and no API: no `fetch`, XHR or WebSocket in `src/`. Hosting is static files only.
+- No Datumprikker.nl integration, neither by API nor by copy-paste. It is no longer used (spec 003 is superseded by spec 004).
+- No WhatsApp integration (no API, bot, or live connection). Chat text, poll link and reply codes move by manual copy and paste only.
+- No shared storage between DM and players: the DM's data lives in one browser profile; players store nothing.
+- No authentication, accounts or signed replies; no third-party services or analytics.
 - No file upload (for example a WhatsApp export file) and no file download or export.
-- No third-party services, analytics or authentication; no user accounts.
 - No Jira, Confluence or other tracker integration inside the app.
-- No sharing between devices or users: data lives in one browser profile only.
 
-See [Solution Strategy](04-solution-strategy.md) and [Building Block View](05-building-block-view.md) for how the modules inside the browser are organised.
+See [Solution Strategy](04-solution-strategy.md) and [Building Block View](05-building-block-view.md) for how the modules are organised.

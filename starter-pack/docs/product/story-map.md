@@ -22,24 +22,24 @@ The DM / organizer of a D&D group, who needs to find a date that works for the p
 | 004 | As a DM, I can see the dates the app extracted for each player so I know what it understood. |
 | 005 | As a DM, I can fix any misread dates by hand so the availability is accurate.  |
 
-### Prepare the Datumprikker poll
-_Deferred (decided 2026-11-30): the DM creates the poll in Datumprikker by hand, so the app does not rank dates or generate poll text for now. Datumprikker is a copy-paste channel, not an API._
+### Prepare the date poll
+_Specified in [spec 004](../specs/004-date-poll.md), implemented as a first version. The app has its own poll: the DM picks the dates and gets a link, and players vote on a standalone page. Datumprikker is no longer used (decided 2026-11-30; spec 003 is superseded)._
 
 | #   | Story                                                                          |
 | --- | ------------------------------------------------------------------------------ |
-| 006 | As a DM, I can see which dates could work, ranked by how many players can attend, so I can pick what to offer. |
-| 007 | As a DM, I can choose which candidate dates and blocks (day or night) go into the poll so players only vote on options I want. |
-| 008 | As a DM, I can copy ready-made poll text to paste into Datumprikker so I don't have to retype the dates. |
+| 006 | _Dropped._ Ranking dates by how many players can attend, from the imported availability. The DM picks dates directly instead (007). |
+| 007 | As a DM, I can pick which dates (single or a range) and blocks (day or night) go into the poll so players only vote on options I want. |
+| 008 | As a DM, I can get a link to the poll to paste into WhatsApp so players can vote without me retyping the dates. |
 
 ### Read the poll results
-_Specified in [spec 003](../specs/003-datumprikker-results-import.md). The DM pastes cells copied from the Datumprikker Excel export; the plain copy of the results page loses the vote icons and is not supported._
+_Specified in [spec 004](../specs/004-date-poll.md). Players send back a short reply code; the DM pastes the codes into the app._
 
 | #   | Story                                                                          |
 | --- | ------------------------------------------------------------------------------ |
-| 009 | As a DM, I can paste the results exported from Datumprikker so I don't have to re-enter votes by hand. |
+| 009 | As a DM, I can paste the reply codes players send so I don't have to enter votes by hand. |
 | 010 | As a DM, I can see each player's votes per date, matched to my roster, so I know what they answered. |
 | 011 | As a DM, I can see which players haven't replied so I know who to nudge.       |
-| 012 | As a DM, I can fix any misread votes by hand so the results are accurate.      |
+| 012 | As a DM, I can fix any vote by hand so the results are accurate.               |
 
 ### Pick and announce the date
 | #   | Story                                                                          |

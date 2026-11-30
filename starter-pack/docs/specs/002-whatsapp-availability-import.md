@@ -39,7 +39,7 @@ The DM pastes the group chat text. The app reads each player's availability from
 ### 1.3 Non-Goals
 
 - Connecting to WhatsApp directly. The DM pastes text and that is all.
-- Comparing players or ranking dates, and the Datumprikker poll (stories 006-014).
+- Comparing players or ranking dates, and the date poll (spec 004) and picking and announcing the date (stories 013-014).
 - Replying to players or asking them to clarify.
 - Guaranteeing a perfect reading. The app proposes and the DM is the final check (story 005).
 - Recording why a player is unavailable.

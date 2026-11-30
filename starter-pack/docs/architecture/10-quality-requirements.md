@@ -1,6 +1,6 @@
 # 10. Quality Requirements
 
-Sources: the non-functional requirements and success criteria of [spec 001](../specs/001-player-roster.md) and [spec 002](../specs/002-whatsapp-availability-import.md). Context and constraints: [Introduction and Goals](01-introduction-and-goals.md), [Constraints](02-architecture-constraints.md).
+Sources: the non-functional requirements and success criteria of [spec 001](../specs/001-player-roster.md), [spec 002](../specs/002-whatsapp-availability-import.md) and [spec 004](../specs/004-date-poll.md). Spec 003 (Datumprikker import) was superseded by spec 004 and never built, so its planned scenarios are gone. Context and constraints: [Introduction and Goals](01-introduction-and-goals.md), [Constraints](02-architecture-constraints.md).
 
 ## Quality Tree
 
@@ -27,17 +27,17 @@ Quality
 │   └── Q-13 Pre-parties data is migrated, not lost
 ├── Usability
 │   └── Q-11 10-player roster set up in under 2 minutes
-└── Planned (spec 003, not built)
-    ├── Q-15 Datumprikker paste of 60 dates and 8 participants within 2 s
-    ├── Q-16 No participant silently dropped
-    ├── Q-17 Paste capped at 60 dates and 8 participants
-    ├── Q-18 Exact full-name matching only
-    └── Q-19 Real export read without hand correction
+└── Date poll (spec 004)
+    ├── Q-15 Link and codes hold only options, names and votes
+    ├── Q-16 No pasted reply code silently lost
+    ├── Q-17 Exact full-name matching only
+    ├── Q-18 Voting page usable on a phone
+    └── Q-19 Poll capped at 30 options
 ```
 
 ## Quality Scenarios
 
-Verification status: **Enforced in code** means the rule exists in the source but no test or check covers it. **Checked ad hoc** means the author exercised it once: logic with throwaway Node scripts, UI flows (parties, beer checkbox, days-of-the-week editor, note actions) by driving headless Chrome through the DevTools protocol. Those scripts are not committed and cannot be rerun. **Stated only** means nobody has verified it. The repository has no test runner, no linter and no CI, so no scenario below is covered by a repeatable automated check. Dark mode, the timing targets (Q-07, Q-08) and the 70% reading target (Q-06) are unverified.
+Verification status: **Enforced in code** means the rule exists in the source but no test or check covers it. **Checked ad hoc** means the author exercised it once: logic with throwaway Node scripts, UI flows (parties, beer checkbox, days-of-the-week editor, note actions) by driving headless Chrome through the DevTools protocol. Those scripts are not committed and cannot be rerun. **Stated only** means nobody has verified it. The repository has no test runner and no linter. The only workflow (`.github/workflows/deploy.yml`) builds and deploys; it runs no checks. So no scenario below is covered by a repeatable automated check. Dark mode (including the poll section), the timing targets (Q-07, Q-08), the 70% reading target (Q-06) and the voting flow end to end in a browser are unverified. The `poll.js` logic behind Q-15 to Q-19 was checked with about 33 throwaway Node checks that are not committed.
 
 | ID   | Quality Goal | Scenario | Expected Response | Priority | Source | Verification |
 | ---- | ------------ | -------- | ----------------- | -------- | ------ | ------------ |
@@ -56,17 +56,17 @@ Verification status: **Enforced in code** means the rule exists in the source bu
 | Q-13 | Data separation | Data saved before parties existed (keys `dnd-scheduler.roster` and `dnd-scheduler.availability`) is present and the app starts. | Both become the first party, "The party", unchanged. The old keys are removed. The DM loses nothing. | High | 001 FR-021, SC-019, FR-010 | Enforced in code: migration in `loadParties` (`parties.js`) copies each old key to the party's key, then removes it. Checked ad hoc in Node. If storage is blocked during migration, the party starts empty (no data loss, since nothing was moved). Real browser upgrade from old data not verified. |
 | Q-14 | Capacity | The DM creates an 11th party, or a party with an empty, over-50-character or duplicate name. | It is rejected with a message. | Medium | 001 FR-016, FR-020, SC-020 | Enforced in code (`MAX_PARTIES = 10` in `parties.js`, name rules in create/rename, list validation on load). Checked ad hoc in Node and headless Chrome. No committed test. |
 
-### Planned scenarios (spec 003, not built)
+### Date poll scenarios (spec 004, implemented)
 
-[Spec 003](../specs/003-datumprikker-results-import.md) is a Draft and has no code. These scenarios are targets only. Nothing here is verified. Privacy (Q-01) and reload persistence (Q-04) are expected to apply to 003 as well (003 NFR-002, SUC-004).
+[Spec 004](../specs/004-date-poll.md) is implemented as a first version. Q-01 (no network) applies to the DM's app only: the voting page is a public static page, but the code in `src/` makes no `fetch` or XHR call. Q-04 (reload persistence) is also expected for the poll (004 FR-015, SC-008); it is stored under `dnd-scheduler.poll.<partyId>`.
 
 | ID   | Quality Goal | Scenario | Expected Response | Priority | Source | Verification |
 | ---- | ------------ | -------- | ----------------- | -------- | ------ | ------------ |
-| Q-15 | Performance | The DM pastes an export of up to 60 dates and 8 participants. | The result is shown within 2 seconds. | Low | 003 NFR-001 | Planned. Not built, not measured. |
-| Q-16 | Reliability | A participant in the paste cannot be matched to a player. | Every participant ends up matched, flagged or dismissed, and none are dropped silently (100%). | High | 003 NFR-003, SUC-003 | Planned. Not built. |
-| Q-17 | Capacity | The DM pastes more than 60 dates or 8 participants. | The paste is rejected with a message asking for less. | Medium | 003 NFR-004 | Planned. Not built. |
-| Q-18 | Correctness | A participant is named "Anniek" and the roster has "Anniek van der Helm". | They are different players: matching is on the exact full name only. | High | 003 FR-007 | Planned. Risk: `matchSender` in `availability.js` also accepts a prefix match, so reusing it as is would not meet this. |
-| Q-19 | Accuracy | A real Datumprikker Excel export from the DM's group is pasted. | It is read correctly with no hand correction. | Medium | 003 SUC-002 | Stated only. No real export sample yet, and the accepted vote wordings (for example "Als het moet" as maybe) are unverified (spec 003 open question 1). |
+| Q-15 | Privacy | The DM shares the poll link and players send reply codes. | The DM's roster, chat and availability never leave the device. The link holds only the options (in the URL hash, which a browser does not send to a server) and a code holds only a name, votes and a time. | High | 004 NFR-001 | Enforced in code: `encodePoll` and `encodeReply` in `poll.js` carry only those fields, and `poll-page.js` has no roster, storage or network access. Checked ad hoc: encode/decode round trips in Node. Not checked in a browser. Known limit: codes are not signed, so anyone with the link can send a code under another player's name. Only the DM's review and corrections mitigate this. |
+| Q-16 | Reliability | The DM pastes codes or a whole chat, including a code for an old poll, a damaged code, a repeat from the same player and a name matching no one. | Every code ends up read, flagged or ignored (counted in a message), never lost silently. A later code replaces an earlier one, and a DM correction is not replaced by an older re-paste. | High | 004 NFR-002, SUC-003, FR-008, FR-009, FR-014, EC-2, EC-3 | Enforced in code: `importReplies`, `findCodes`, `decodeReply`. Checked ad hoc in Node (part of the 33 checks). No count of outcomes against pasted codes in a real chat. |
+| Q-17 | Correctness | A code arrives for "Anniek" and the roster has "Anniek" and "Anniek van der Helm", or only the latter. | Matching is on the exact full name only (trimmed, spaces collapsed, case-insensitive). No match or several matches is flagged, never guessed. | High | 004 FR-010, SC-005 | Enforced in code: `matchName` in `poll.js`, deliberately separate from the prefix-tolerant `matchSender` in `availability.js` (002 EC-8). Checked ad hoc in Node. |
+| Q-18 | Usability | A player opens the link on a phone. | The voting page works without sign-in, shows every option, and gives a copyable code only after every option has a vote. | Medium | 004 NFR-003, FR-005, FR-006, SC-003 | Stated only for the phone part: `poll.html` has a viewport meta tag and `style.css` has a narrow-width rule, but it was never opened on a phone or in a narrow window, and the voting flow was not clicked through end to end. |
+| Q-19 | Capacity | The DM adds a 31st option, or a range that would pass 30. | It is refused with a message. A link with more than 30 options is also rejected when decoded. | Medium | 004 FR-003, 9.2 | Enforced in code (`MAX_OPTIONS = 30` in `poll.js`, checked in `addOption`, `addRange`, `decodePoll` and `loadPoll`). Checked ad hoc in Node. |
 
 ## Gaps
 
@@ -76,5 +76,7 @@ Verification status: **Enforced in code** means the rule exists in the source bu
 - Ad hoc checks (Node scripts, headless Chrome) were run once and not committed, so Q-12 to Q-14 and the rest cannot be rerun after a change.
 - The dark theme (`prefers-color-scheme`) has never been viewed, so readability there is unverified.
 - Migration (Q-13) has not been tried against real data from a real browser profile.
-- Spec 003 quality targets (Q-15 to Q-19) have no code yet. Q-18 conflicts with the current `matchSender` prefix matching, and Q-19 needs a real export sample.
+- Date poll (Q-15 to Q-19): only the `poll.js` logic was checked (throwaway Node scripts, not committed). The voting page was never clicked through end to end, never tried on a phone, and the poll section was never viewed in dark mode.
+- Reply codes are not signed (Q-15): a name is self-declared, so a forged or mistaken code can only be caught by the DM.
+- The site is public on GitHub Pages and the voting page renders from a real poll link (checked in a headless browser, 2026-11-30). Nobody has yet voted end to end on a phone.
 - Two tabs sharing one `localStorage` give last-write-wins (spec 001 EC-5). This is accepted behaviour, not a quality goal.

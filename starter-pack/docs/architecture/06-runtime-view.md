@@ -1,8 +1,8 @@
 # 6. Runtime View
 
-All scenarios run in the browser, in one page, with no network calls. `main.js` holds the state (`parties`, plus `roster` and `avail` of the open party), and every change ends in a full re-render of the page. See the [Building Block View](05-building-block-view.md) for the modules and specs `../specs/001-player-roster.md` and `../specs/002-whatsapp-availability-import.md` for the requirements.
+All scenarios run in the browser with no network calls. The DM app is one page; the voting page (`poll.html`, Scenario 7) is a second, standalone page. `main.js` holds the state (`parties`, plus `roster`, `avail` and `poll` of the open party), and every change ends in a full re-render of the page. See the [Building Block View](05-building-block-view.md) for the modules and specs `../specs/001-player-roster.md`, `../specs/002-whatsapp-availability-import.md` and `../specs/004-date-poll.md` for the requirements.
 
-Storage keys used below: `dnd-scheduler.parties` (list of parties and the open one), `dnd-scheduler.roster.<partyId>` (`rosterKey`) and `dnd-scheduler.availability.<partyId>` (`availabilityKey`).
+Storage keys used below: `dnd-scheduler.parties` (list of parties and the open one), `dnd-scheduler.roster.<partyId>` (`rosterKey`), `dnd-scheduler.availability.<partyId>` (`availabilityKey`) and `dnd-scheduler.poll.<partyId>` (`pollKey`).
 
 ## Scenario 1: Start-up and loading
 
@@ -46,7 +46,7 @@ sequenceDiagram
 4. If the open party changed, `resetUi()` in `availability-ui.js` clears everything typed or open for the old party, and `loadActive()` loads the roster and availability of the new party as in Scenario 1 (reload, `reconcile`, `rematch`). A new party has no stored data and starts empty.
 5. The page re-renders.
 
-Rename uses `renameParty` through the same path and does not reload any data. Delete asks for a `window.confirm`, then `deleteParty` refuses to remove the only party; otherwise `deletePartyData` removes that party's roster and availability keys, and the first remaining party opens if the deleted one was open.
+Rename uses `renameParty` through the same path and does not reload any data. Delete asks for a `window.confirm`, then `deleteParty` refuses to remove the only party; otherwise `deletePartyData` removes that party's roster, availability and poll keys, and the first remaining party opens if the deleted one was open.
 
 ## Scenario 2: Adding a player
 
@@ -129,18 +129,81 @@ sequenceDiagram
 - Messages with an unreadable time are never auto-matched.
 - If the new name matches more than one player (for example "Mira" and "Mira B"), the message stays flagged. The app never guesses.
 
-## Scenario 6 (Planned, spec 003, not built): Pasting poll results
+## Scenario 6: The DM builds a poll and copies the link
 
-Not implemented. This is the intended flow from the draft spec `../specs/003-datumprikker-results-import.md`. No module for it exists yet. Datumprikker is reached by manual copy-paste both ways, with no API and no network call.
+Spec `../specs/004-date-poll.md`. The poll of the open party lives in `poll` in `main.js` and is rendered by `poll-ui.js` in `<section id="poll">`.
 
-1. The DM copies the cells from the Datumprikker Excel export and pastes them into the open party (FR-001). A plain copy of the results page loses the vote icons and is not supported.
-2. A new reader parses dates (Dutch, for example "za 2 januari 2027"), participant names, votes and comments (FR-002, FR-003).
-3. If the text is not a readable export, or an option has a time of day, nothing is imported and the DM is told why (FR-004, FR-016).
-4. Each participant is matched to a roster player on an exact full-name match only. Zero or several matches are flagged, never guessed (FR-007, FR-010). Unknown vote wordings are flagged too (FR-017).
-5. A re-paste replaces only votes read earlier. DM corrections and hand-set votes stay, and the DM is told where the new paste differs (FR-005).
-6. Results and corrections are saved for the open party only (FR-006). Players without an answer on every date are listed as not replied (FR-011, FR-012).
+1. The DM adds one option (`addOption`) or a range with a day/night block and an optional weekday filter (`addRange`). Dates outside today up to 6 months ahead, duplicates and more than 30 options give an error and no change. A range skips dates outside the window.
+2. Every change goes through `withOptions`, which sorts the options and drops replies whose poll id no longer matches the new options. The poll id is a hash of the options.
+3. `applyPoll` in `main.js` saves the poll under `dnd-scheduler.poll.<partyId>` and re-renders.
+4. `poll-ui.js` builds the link with `pollLink(base, options)`: the poll page address (`poll.html` next to the app) plus `#` and the base64url-encoded options. The options are in the URL hash, so the browser never sends them to a server.
+5. The DM presses the copy button (`navigator.clipboard.writeText`) and pastes the link in WhatsApp.
 
-Note: the existing `matchSender` in `availability.js` also accepts a prefix match, so it cannot be reused as is for step 4. See [Risks and Technical Debt](11-risks-and-technical-debt.md).
+## Scenario 7: A player votes on the voting page
+
+```mermaid
+sequenceDiagram
+    participant P as Player
+    participant V as poll-page.js
+    participant L as poll.js
+    P->>V: opens poll.html#(encoded options)
+    V->>L: decodePoll(hash)
+    alt link damaged
+        V-->>P: "This link is not valid"
+    else valid
+        V-->>P: name field and yes / maybe / no per option
+        P->>V: name and an answer on every option
+        V->>L: encodeReply(pollId, name, answers, now)
+        L-->>V: DND1.(poll id).(payload)
+        V-->>P: reply code with copy button
+    end
+    P->>P: sends the code to the WhatsApp group
+```
+
+- The page is standalone: no roster, no storage and no network. It only reads the URL hash.
+- The submit button stays disabled until a name and an answer for every option are given. Changing the name or an answer hides the old code.
+- The reply code is not signed. The name is self-declared (see [Risks and Technical Debt](11-risks-and-technical-debt.md)).
+
+## Scenario 8: The DM pastes reply codes
+
+```mermaid
+sequenceDiagram
+    participant U as poll-ui.js
+    participant L as poll.js
+    participant M as main.js
+    participant S as localStorage
+    U->>L: importReplies(state, text, roster, now)
+    L->>L: findCodes(text), then decodeReply(code)
+    loop each code
+        alt unreadable, or wrong number of answers
+            L->>L: count as invalid
+        else other poll id
+            L->>L: ignore
+        else same name and time already read (or dismissed)
+            L->>L: skip
+        else
+            L->>L: matchName(name, roster), exact full name
+            Note over L: one match: matched. zero or several: flagged
+        end
+    end
+    L-->>U: new state + summary and notices
+    U->>M: apply(state)
+    M->>S: savePoll(dnd-scheduler.poll.(partyId))
+    M->>M: render()
+```
+
+1. The DM pastes one code or a whole chat; only text that fits `DND1.<8 hex>.<payload>` is taken. No poll options or no codes gives an error and no change.
+2. `matchName` compares normalised full names (trim, collapsed spaces, case-insensitive). A name that matches no player or more than one player (for example "Anniek" next to "Anniek van der Helm") is flagged and never guessed. This is deliberately stricter than `matchSender` in `availability.js`, which also accepts prefixes.
+3. If the player already has a reply, an older or equal code is skipped. A newer code replaces it, and the DM gets a notice when it replaces corrections or hand-set votes.
+4. A flagged reply is shown with a player picker: `assignReply` matches it (keeping the newest reply per player), `dismissReply` removes it from view. A dismissed code is not re-added by a later paste.
+5. The DM can also set a vote by hand (`setVote`): a read reply becomes `corrected`, and a player without a reply gets a hand-made one. Players without any answer are listed as not replied (`hasReplied`).
+
+## Scenario 9: A roster change re-syncs the poll
+
+1. Any roster change (add, remove, role, beer bribe, allowed missing) goes through `commit()` in `main.js`, which saves the roster and runs `syncAvailability` (Scenario 2), then `syncPoll(poll, roster)`.
+2. `syncPoll` sets a matched reply of a removed player back to flagged. A flagged reply whose name now matches exactly one player is matched, so re-adding a player with the same name restores their reply (corrections made to it stay, since the reply itself is kept).
+3. When nothing changed `syncPoll` returns the same object and nothing is saved. Otherwise `commit()` saves the poll and the page re-renders.
+4. `loadActive()` runs the same `syncPoll` on start-up and when switching party, and saves if it changed anything.
 
 ## Error/Edge Case Scenarios
 
@@ -154,4 +217,7 @@ Note: the existing `matchSender` in `availability.js` also accepts a prefix matc
 | Message time unreadable | Flagged, even if the sender matches. |
 | Unresolved note not useful | The DM dismisses it (`deleteNote`) or enters the statement by hand. |
 | Invalid correction | `validateFields` error is shown and the state is unchanged. |
+| Poll link damaged | `decodePoll` returns null and the voting page shows "This link is not valid". |
+| Reply code unreadable, for another poll, or already read | Counted as invalid, ignored or skipped in the import summary. Nothing changes for them. |
+| Reply name matches no player or several | Flagged. The DM assigns or dismisses it (`assignReply`, `dismissReply`). |
 | Two tabs open | They share one localStorage and the last save wins (spec 001 EC-5). Not detected by the app. |
