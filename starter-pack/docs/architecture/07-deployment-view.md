@@ -2,24 +2,49 @@
 
 ## Infrastructure Level 1
 
-<!-- Overview of the deployment environment -->
+No deployment or hosting is set up yet. The repo has no CI workflow, no Dockerfile, no hosting config and no `vite.config` file. The app runs only on a developer machine (Vite dev server) or as a static build that is opened or served locally. At runtime everything happens in the user's browser; there is no server and no network call (see [Context and Scope](03-system-scope-and-context.md)).
 
-```
-[diagram placeholder: deployment diagram showing nodes and artifacts]
+```mermaid
+flowchart LR
+    subgraph Dev["Developer machine"]
+        Src["index.html + src/"] -->|npm run dev| DevServer["Vite dev server"]
+        Src -->|npm run build| Dist["dist/ (static files)"]
+        Dist -->|npm run preview| Preview["Vite preview server"]
+    end
+    DevServer --> Browser
+    Preview --> Browser
+    subgraph Browser["User's browser"]
+        App["App (JavaScript)"] --> LS[("localStorage")]
+    end
 ```
 
 | Node | Description |
 | ---- | ----------- |
-|      |             |
+| Developer machine | Runs `npm run dev` (Vite dev server with HMR), `npm run build` (production build to `dist/`) and `npm run preview` (serves the built output). Only dev dependency is Vite ^8.4.0. |
+| User's browser | Runs the app and holds all data in `localStorage`. |
+| Hosting | Not yet decided. `dist/` is plain static files, so any static host would work, but none is configured. |
 
 ## Infrastructure Level 2 (if needed)
 
-<!-- Detailed view of individual deployment nodes -->
+Data on the user's device, in browser `localStorage` (per browser profile and origin):
+
+| Key | Written by | Content |
+| --- | ---------- | ------- |
+| `dnd-scheduler.roster` | `roster.js` | Player roster and roster rules |
+| `dnd-scheduler.availability` | `availability.js` | Imported messages, extracted statements, notes |
+
+- Loaded data is validated; invalid or unreadable data gives an empty state plus a message. A failed save shows a warning (`main.js` also guards against browsers that block storage).
+- Because the origin is part of the storage scope, data saved under the dev server origin is not visible from a preview or hosted origin.
+- Two tabs on the same origin share one `localStorage`; the last save wins.
+- Clearing browser site data deletes all app data. There is no backup or sync.
 
 ## Mapping: Building Blocks to Infrastructure
 
-<!-- Which building blocks run on which infrastructure nodes -->
+See [Building Block View](05-building-block-view.md) for the modules.
 
 | Building Block | Infrastructure Node |
 | -------------- | ------------------- |
-|                |                     |
+| `index.html`, `src/*.js`, `src/style.css` | Source on developer machine; served by Vite dev server, or built into `dist/` |
+| `public/` static assets | Copied to `dist/`, served at `/` |
+| `main.js`, `roster.js`, `dates.js`, `chat.js`, `reader.js`, `availability.js`, `availability-ui.js` | User's browser (client-side only) |
+| Roster and availability data | User's browser `localStorage` |

@@ -1,24 +1,51 @@
 # 10. Quality Requirements
 
-## Quality Tree
+Sources: the non-functional requirements and success criteria of [spec 001](../specs/001-player-roster.md) and [spec 002](../specs/002-whatsapp-availability-import.md). Context and constraints: [Introduction and Goals](01-introduction-and-goals.md), [Constraints](02-architecture-constraints.md).
 
-<!-- Hierarchical breakdown of quality goals into concrete scenarios -->
+## Quality Tree
 
 ```
 Quality
-├── [Goal 1]
-│   ├── Scenario 1.1
-│   └── Scenario 1.2
-├── [Goal 2]
-│   └── Scenario 2.1
-└── [Goal 3]
-    └── Scenario 3.1
+├── Privacy
+│   └── Q-01 Data never leaves the device
+├── Reliability
+│   ├── Q-02 Bad or blocked storage never shows corrupted data
+│   ├── Q-03 No pasted message is silently lost
+│   └── Q-04 Data survives close and reopen
+├── Correctness / Accuracy
+│   ├── Q-05 Acceptance scenarios pass
+│   └── Q-06 Availability reader reaches 70%
+├── Performance
+│   ├── Q-07 Roster changes appear within 100 ms
+│   └── Q-08 Import of 2,000 messages within 5 s
+├── Capacity limits
+│   ├── Q-09 Roster capped at 10 players
+│   └── Q-10 Paste capped at 2,000 messages
+└── Usability
+    └── Q-11 10-player roster set up in under 2 minutes
 ```
 
 ## Quality Scenarios
 
-<!-- Concrete, measurable quality scenarios -->
+Verification status: **Enforced in code** means the rule exists in the source but no test or check covers it. **Checked ad hoc** means it was exercised with throwaway Node scripts that are not committed. **Stated only** means nobody has verified it. The repository has no test runner, no linter and no CI, and the UI has not been verified in a real browser, so no scenario below is covered by a repeatable automated check.
 
-| ID  | Quality Goal | Scenario | Expected Response | Priority |
-| --- | ------------ | -------- | ----------------- | -------- |
-|     |              |          |                   |          |
+| ID   | Quality Goal | Scenario | Expected Response | Priority | Source | Verification |
+| ---- | ------------ | -------- | ----------------- | -------- | ------ | ------------ |
+| Q-01 | Privacy | The DM pastes chat text and edits the roster. | No network call is made and no data leaves the browser. Everything is stored in `localStorage`. | High | 001 NFR-002, 002 NFR-002 | Enforced in code: no `fetch`, XHR or similar call exists in `src/`. No automated check. |
+| Q-02 | Reliability | Saved data is missing, unreadable or invalid, or the browser blocks storage. | The app starts with an empty state and a message, never shows corrupted data, and warns when a save fails. | High | 001 NFR-003, EC-4 | Enforced in code: load validation and `try/catch` around storage in `roster.js`, `availability.js` and `main.js`. Checked ad hoc for the logic only; not tested in a browser. |
+| Q-03 | Reliability | A pasted message cannot be read. | It becomes a note or a flag. Every message ends as a statement, a note, a flag or ignored chatter. | High | 002 NFR-003, SUC-003 | Stated only. No check counts outcomes against pasted messages. |
+| Q-04 | Reliability | The DM closes and reopens the app in the same browser. | Roster, essential status, allowed-missing, imported availability and corrections are unchanged (100%). | High | 001 FR-010, SUC-003; 002 FR-017, SUC-004 | Checked ad hoc for save/load logic. Not verified in a real browser. |
+| Q-05 | Correctness | All acceptance scenarios are run. | Spec 001 SC-001 to SC-014 and spec 002 SC-001 to SC-022 pass. | High | 001 SUC-001, 002 SUC-001 | Partly checked ad hoc with throwaway scripts. No committed or repeatable test suite. |
+| Q-06 | Accuracy | The reader is run on a sample of the DM's real chat. | At least 70% of availability messages are read correctly without a hand correction. | Medium | 002 SUC-002 | Stated only. Unmeasured: no sample chat yet (spec 002 open question 1). The reader is heuristic and rule-based (English and Dutch). |
+| Q-07 | Performance | The DM adds, removes or edits a player in a roster of up to 10. | The change is on screen within 100 ms. | Low | 001 NFR-001 | Stated only. Not measured. The page is fully re-rendered via `innerHTML` after each change. |
+| Q-08 | Performance | The DM pastes a chat of up to 2,000 messages. | The extracted result appears within 5 seconds. | Medium | 002 NFR-001 | Stated only. Not measured. |
+| Q-09 | Capacity | The DM adds an 11th player. | It is rejected with a message ("limited to 10 players"). | Medium | 001 NFR-004, FR-013 | Enforced in code (`MAX_PLAYERS = 10` in `roster.js`). No automated test. |
+| Q-10 | Capacity | The DM pastes more than 2,000 messages. | The paste is rejected with a message asking for less. | Medium | 002 NFR-004 | Enforced in code (`MAX_MESSAGES = 2000` in `chat.js`). No automated test. |
+| Q-11 | Usability | A DM builds a 10-player roster, marks essential players and sets allowed-missing. | It takes under 2 minutes. | Low | 001 SUC-002 | Stated only. No user test done. |
+
+## Gaps
+
+- No scenario is verified by a committed, repeatable check. No test runner is set up.
+- Q-06 depends on a real chat sample (spec 002 open question 1).
+- Performance scenarios Q-07 and Q-08 need a measurement before they can be called met.
+- Two tabs sharing one `localStorage` give last-write-wins (spec 001 EC-5). This is accepted behaviour, not a quality goal.

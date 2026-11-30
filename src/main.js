@@ -1,60 +1,162 @@
 import './style.css'
-import heroImg from './assets/hero.png'
-import javascriptLogo from './assets/javascript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.js'
+import {
+  MAX_NAME_LENGTH,
+  addPlayer,
+  allowedMissing,
+  hasToleranceWarning,
+  loadRoster,
+  maxAllowedMissing,
+  minimumRequired,
+  removePlayer,
+  saveRoster,
+  setAllowedMissing,
+  setRole,
+} from './roster.js'
+import { loadAvailability, reconcile, rematch, saveAvailability } from './availability.js'
+import { pushFeedback, renderAvailability } from './availability-ui.js'
 
-document.querySelector('#app').innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${javascriptLogo}" class="framework" alt="JavaScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.js</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+// localStorage access itself can throw when the browser blocks storage.
+function getStorage() {
+  try {
+    return window.localStorage
+  } catch {
+    return { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') } }
+  }
+}
 
-<div class="ticks"></div>
+const storage = getStorage()
+const loaded = loadRoster(storage)
+let roster = loaded.roster
+let message = loaded.error ? { kind: 'error', text: loaded.error } : null
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank">
-          <img class="button-icon" src="${javascriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+const loadedAvail = loadAvailability(storage)
+let avail = syncAvailability(loadedAvail.state)
+if (loadedAvail.error) pushFeedback('error', loadedAvail.error)
+if (avail !== loadedAvail.state) saveAvailability(storage, avail)
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+// Keeps availability in step with the roster: drops removed players' data (spec 002, EC-9)
+// and re-matches flagged messages when a matching player is on the roster again.
+function syncAvailability(state) {
+  const reconciled = reconcile(state, roster)
+  const { state: matched, notices } = rematch(reconciled, roster)
+  for (const n of notices) pushFeedback('notice', n)
+  return matched
+}
 
-setupCounter(document.querySelector('#counter'))
+function applyAvailability(next) {
+  avail = next
+  if (!saveAvailability(storage, avail)) {
+    pushFeedback('error', "Availability changes can't be saved in this browser. They will be lost when you close the app.")
+  }
+  render()
+}
+
+const escapeHtml = (s) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+function commit(result) {
+  if (result.error) {
+    message = { kind: 'error', text: result.error }
+  } else {
+    roster = result.roster
+    message = result.notice ? { kind: 'notice', text: result.notice } : null
+    if (!saveRoster(storage, roster)) {
+      message = { kind: 'error', text: "Changes can't be saved in this browser. They will be lost when you close the app." }
+    }
+    const synced = syncAvailability(avail)
+    if (synced !== avail) {
+      avail = synced
+      saveAvailability(storage, avail)
+    }
+  }
+  render()
+}
+
+function render() {
+  const app = document.querySelector('#app')
+  const count = roster.players.length
+  const missing = allowedMissing(roster)
+
+  app.innerHTML = `
+    <main>
+      <h1>Party roster</h1>
+      <div id="message" role="status">${
+        message ? `<p class="${message.kind}">${escapeHtml(message.text)}</p>` : ''
+      }</div>
+
+      <form id="add-form">
+        <label for="name">Player name</label>
+        <input id="name" name="name" type="text" autocomplete="off" maxlength="${MAX_NAME_LENGTH + 20}" />
+        <button type="submit">Add player</button>
+      </form>
+
+      <h2>Players (${count})</h2>
+      ${
+        count === 0
+          ? '<p class="empty">No players yet.</p>'
+          : `<ul id="players">${roster.players
+              .map(
+                (p) => `
+          <li data-id="${p.id}">
+            <span class="name">${escapeHtml(p.name)}</span>
+            <label class="role">
+              <input type="checkbox" data-action="role" ${p.role === 'essential' ? 'checked' : ''} />
+              Essential
+            </label>
+            <button type="button" data-action="remove" aria-label="Remove ${escapeHtml(p.name)}">Remove</button>
+          </li>`,
+              )
+              .join('')}</ul>`
+      }
+
+      <h2>Session size</h2>
+      <form id="missing-form">
+        <label for="missing">Players allowed to be missing</label>
+        <input id="missing" type="text" inputmode="numeric" value="${missing}" size="3" />
+        <button type="submit">Set</button>
+        <small>0 to ${maxAllowedMissing(roster)}</small>
+      </form>
+      <p id="minimum">Minimum players required: <strong>${minimumRequired(roster)}</strong></p>
+      ${
+        hasToleranceWarning(roster)
+          ? '<p class="warning">Warning: allowed missing is higher than the number of optional players.</p>'
+          : ''
+      }
+      <section id="availability"></section>
+    </main>
+  `
+
+  renderAvailability(app.querySelector('#availability'), {
+    roster,
+    state: avail,
+    apply: applyAvailability,
+    rerender: render,
+  })
+
+  app.querySelector('#add-form').addEventListener('submit', (e) => {
+    e.preventDefault()
+    const result = addPlayer(roster, app.querySelector('#name').value)
+    commit(result)
+    app.querySelector('#name').focus()
+  })
+
+  app.querySelector('#missing-form').addEventListener('submit', (e) => {
+    e.preventDefault()
+    commit(setAllowedMissing(roster, app.querySelector('#missing').value))
+  })
+
+  app.querySelectorAll('#players li').forEach((li) => {
+    const id = li.dataset.id
+    const player = roster.players.find((p) => p.id === id)
+    li.querySelector('[data-action="role"]').addEventListener('change', (e) => {
+      commit(setRole(roster, id, e.target.checked ? 'essential' : 'optional'))
+    })
+    li.querySelector('[data-action="remove"]').addEventListener('click', () => {
+      if (window.confirm(`Remove ${player.name} from the roster?`)) {
+        commit(removePlayer(roster, id))
+      }
+    })
+  })
+}
+
+render()
