@@ -385,7 +385,8 @@ button[data-action='cancel-edit']:hover {
 }
 
 .fold[data-fold='availability'],
-.fold[data-fold='poll'] {
+.fold[data-fold='poll'],
+.fold[data-fold='resolution'] {
   padding-top: 4px;
   border-top: 3px double var(--edge);
 }
@@ -912,4 +913,101 @@ table.votes .v-maybe { background: var(--maybe-bg); color: var(--maybe-fg); }
 
 .reply-box textarea {
   width: 100%;
+}
+
+/* ---- Resolution (src/resolution-ui.js) ---- */
+
+.res-rules {
+  margin: 6px 0;
+  color: var(--ink-soft);
+}
+
+.res-summary {
+  margin: 10px 0;
+}
+
+.res-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.res {
+  margin: 8px 0;
+  padding: 10px 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--edge);
+  border-left-width: 6px;
+  border-radius: 4px;
+}
+
+.res-playable { border-left-color: var(--ok-fg); }
+.res-possible { border-left-color: var(--gold-bright); }
+.res-blocked { border-left-color: var(--bad-fg); opacity: 0.85; }
+
+.res-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.res-counts {
+  margin-left: auto;
+}
+
+.badge {
+  padding: 1px 10px;
+  font-size: 0.85rem;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  border-radius: 10px;
+}
+
+.badge-playable { background: var(--ok-bg); color: var(--ok-fg); }
+.badge-possible { background: var(--maybe-bg); color: var(--maybe-fg); }
+.badge-blocked { background: var(--bad-bg); color: var(--bad-fg); }
+
+.res-reason {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+
+.res-detail,
+.res-blocked {
+  margin-top: 6px;
+}
+
+.res-detail summary,
+.res-blocked summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.res-detail ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.res-detail li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 8px;
+}
+
+.res-detail .st-yes { background: var(--ok-bg); color: var(--ok-fg); }
+.res-detail .st-no { background: var(--bad-bg); color: var(--bad-fg); }
+.res-detail .st-maybe { background: var(--maybe-bg); color: var(--maybe-fg); }
+
+.res-add {
+  margin-top: 6px;
+}
+
+.res-add button {
+  padding: 2px 12px;
+  font-size: 0.85rem;
 }

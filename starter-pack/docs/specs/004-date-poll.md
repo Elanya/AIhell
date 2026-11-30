@@ -20,7 +20,7 @@
 | Field           | Value                                                                       |
 | --------------- | --------------------------------------------------------------------------- |
 | Feature ID      | 004                                                                         |
-| Stories         | 007, 008, 009, 010, 011, 012 (006 dropped)                                  |
+| Stories         | 006 (as the resolution), 007, 008, 009, 010, 011, 012                       |
 | Status          | Implemented (first version)                                                 |
 | Author          | Elanya                                                                      |
 | Created         | 2026-11-30                                                                  |
@@ -48,8 +48,10 @@ The DM picks the dates and blocks directly in the app (no ranking, no imported a
 
 ## 2. User Stories
 
-### US-006: Dropped
-Ranking dates from imported availability is not part of the poll. The DM picks the dates directly (US-007).
+### US-006: See which poll dates meet the requirements (the resolution)
+**As a** DM, **I want** to see which of the poll's dates meet the essential-player and minimum-player requirements, combining the poll votes with the WhatsApp availability, **so that** I can pick a date that works.
+
+The DM picks the poll's dates directly (US-007). The resolution checks those dates and also suggests other dates from the WhatsApp availability, which the DM can add to the poll.
 
 ### US-007: Choose the poll options
 **As a** DM, **I want** to pick which dates and blocks (day or night) go into the poll, **so that** players only vote on options I want.
@@ -75,8 +77,12 @@ An option is a date plus a block (day 13:00-17:00 or night 19:00-23:00), as in s
 
 | ID     | Requirement                                                                                                                                                         | Priority | User Story     |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | -------------- |
-| FR-001 | Dropped (ranking). | - | US-006 |
-| FR-002 | Dropped (playable check on ranked dates). | - | US-006 |
+| FR-001 | For each poll option and player the system shall use the player's poll vote; when there is none, the WhatsApp availability for that date and block (available is yes, tentative is maybe, unavailable is no); when there is neither, "no answer". | Must | US-006 |
+| FR-002 | The system shall mark an option **playable** when every essential player (spec 001, including beer-bribed players) is a yes and the number of yes is at least the minimum players required; **possible** when it is not playable, no essential player said no, and it would be playable if every maybe and "no answer" became yes; and **blocked** otherwise, with the reason. | Must | US-006 |
+| FR-016 | The system shall list playable options first, then possible, then blocked, and shall show for each option the counts of yes, maybe, no and no answer, and for every player the answer and whether it came from the poll or the chat. | Must | US-006 |
+| FR-018 | The system shall suggest dates that are not in the poll, from tomorrow up to 6 months ahead, using the WhatsApp availability only: a day or night block is suggested when no essential player has said no and enough players have not said no. Most chat messages are "can't do" messages, so a date nobody has ruled out counts. Suggestions are ordered playable first, then by fewest no, most yes and earliest date, and limited to 10. | Must | US-006 |
+| FR-019 | The system shall let the DM add a suggested date to the poll in one step. Because this changes the poll, the system shall warn that replies so far will be removed. | Should | US-006 |
+| FR-017 | When a poll vote and the WhatsApp availability disagree (one yes, the other no), the system shall use the poll vote and tell the DM. | Should | US-006 |
 | FR-003 | The system shall let the DM add up to 30 options and remove them. The DM adds a specific date, or a range of dates with an optional weekday filter (for example every Saturday in March), each with day, night or both. Dates must be from today up to 6 months ahead, and a range that would pass 30 options is refused.                                     | Must     | US-007         |
 | FR-004 | The system shall generate a poll link that holds the poll's options, and shall let the DM copy it. Changing the options makes a new poll and removes the replies to the old one. The link points to the voting page on the same site as the app.                 | Must     | US-008         |
 | FR-005 | The voting page shall open from the link on its own, with no roster, no sign-in and no data from the DM's app. It shall show the options and ask for the player's name. | Must | US-008         |
@@ -93,8 +99,28 @@ An option is a date plus a block (day 13:00-17:00 or night 19:00-23:00), as in s
 
 ## 4. Acceptance Scenarios
 
-### SC-001: Dropped
-The ranking scenario no longer applies.
+### SC-001: Resolution (FR-001, FR-002, FR-016, FR-017)
+```gherkin
+Given 5 players with Mira essential and 1 allowed missing (4 needed)
+  And 4 players voted yes for 5 December night, and Nickel's chat says he cannot do it
+Then 5 December night is playable
+Given Mira voted no for 12 December day
+Then 12 December day is blocked because an essential player cannot come
+Given 3 yes and 1 maybe for 20 February night
+Then it is possible, and one more yes is needed
+Given Thorin voted yes but his chat says he cannot do 2 January
+Then his poll vote is used and the disagreement is shown
+```
+
+### SC-009: Suggestions from WhatsApp (FR-018, FR-019)
+```gherkin
+Given Mira (essential) is away 4 to 10 December and three other players say they are free on 11 December night
+Then 11 December night is the first suggestion
+  And no date from 4 to 10 December is suggested
+  And dates already in the poll are not suggested
+When the DM adds the suggestion to the poll
+Then it becomes a poll option and the replies so far are removed after a warning
+```
 
 ### SC-002: Choose options and get a link (FR-003, FR-004)
 ```gherkin
@@ -188,7 +214,7 @@ This builds on Player and Party (spec 001) and the availability and block rules 
 
 | ID      | Criterion                                                                                       |
 | ------- | ----------------------------------------------------------------------------------------------- |
-| SUC-001 | All acceptance scenarios (SC-002 to SC-008) pass.                                               |
+| SUC-001 | All acceptance scenarios (SC-001 to SC-009) pass.                                               |
 | SUC-002 | A DM can go from picking dates to a pasted link to reading the replies without retyping a date or a vote. |
 | SUC-003 | 100% of pasted codes end up read, flagged or ignored, and none are lost silently.               |
 

@@ -22,6 +22,8 @@ The git repo root is `my-project/` (the parent of this `starter-pack/` directory
 | `availability-ui.js` | Renders the availability section. |
 | `poll.js` | Date poll rules (spec 004): options, poll link, reply codes, exact-name matching, corrections, load/save. No DOM. |
 | `poll-ui.js` | Renders the date poll section for the DM. |
+| `resolution.js` | Combines poll votes, WhatsApp availability and the roster rules into playable / possible / blocked per poll date, and suggests other dates from the chat alone. No DOM. |
+| `resolution-ui.js` | Renders the Resolution section. |
 | `poll-page.js` | The standalone voting page players open from the link (`poll.html`, second page of the same site). No roster, no storage. |
 | `decor.js` | Original inline-SVG fantasy art (wizard, dragon, knight, dice) shown in the side margins on wide screens. Decorative only, no network. |
 | `main.js` | Entry: state, persistence wiring, page render. |

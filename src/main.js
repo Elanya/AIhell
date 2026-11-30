@@ -20,6 +20,7 @@ import { availabilityKey, loadAvailability, reconcile, rematch, saveAvailability
 import { pushFeedback, renderAvailability, resetUi } from './availability-ui.js'
 import { loadPoll, pollKey, savePoll, syncPoll } from './poll.js'
 import { pushPollFeedback, renderPoll, resetPollUi } from './poll-ui.js'
+import { renderResolution } from './resolution-ui.js'
 import {
   MAX_NAME_LENGTH as MAX_PARTY_NAME_LENGTH,
   activeParty,
@@ -47,7 +48,7 @@ const storage = getStorage()
 // Which sections are folded away. Remembered on this device so the choice survives the
 // full page redraw after every change and a reload. A missing entry means open.
 const FOLD_KEY = 'dnd-scheduler.folds'
-const FOLDS = ['players', 'session', 'availability', 'poll']
+const FOLDS = ['players', 'session', 'availability', 'poll', 'resolution']
 let folds = (() => {
   try {
     const v = JSON.parse(storage.getItem(FOLD_KEY))
@@ -272,6 +273,8 @@ function render() {
       <details class="fold" data-fold="availability" ${isOpen('availability')}><summary><h2>WhatsApp availability</h2></summary><div class="fold-body" id="availability"></div></details>
 
       <details class="fold" data-fold="poll" ${isOpen('poll')}><summary><h2>Date poll</h2></summary><div class="fold-body" id="poll"></div></details>
+
+      <details class="fold" data-fold="resolution" ${isOpen('resolution')}><summary><h2>Resolution</h2></summary><div class="fold-body" id="resolution"></div></details>
     </main>
   `
 
@@ -288,6 +291,8 @@ function render() {
     apply: applyPoll,
     rerender: render,
   })
+
+  renderResolution(app.querySelector('#resolution'), { roster, avail, poll, apply: applyPoll, rerender: render })
 
   // ---- Folding sections ----
   app.querySelectorAll('details.fold').forEach((d) => {
