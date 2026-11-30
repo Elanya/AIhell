@@ -49,8 +49,9 @@ Data on the DM's device, in browser `localStorage` (per browser profile and orig
 | `dnd-scheduler.roster.<partyId>` | `roster.js` (`rosterKey`) | One party's player roster and roster rules |
 | `dnd-scheduler.availability.<partyId>` | `availability.js` (`availabilityKey`) | One party's imported messages, extracted statements, notes |
 | `dnd-scheduler.poll.<partyId>` | `poll.js` (`pollKey`, `savePoll`) | One party's date poll: options, replies and a counter. One poll per party |
+| `dnd-scheduler.folds` | `main.js` (`FOLD_KEY`, `setFolds`) | Which page sections (players, session, availability, poll, resolution) are open or folded. Device-wide, not per party; a missing entry means open |
 
-`<partyId>` is a UUID generated with `crypto.randomUUID()` when the party is created. Deleting a party removes its roster, availability and poll keys (`deletePartyData` in `parties.js`). Switching parties reloads that party's keys; the other parties' data stays untouched in `localStorage`.
+`<partyId>` is a UUID generated with `crypto.randomUUID()` when the party is created. Deleting a party removes its roster, availability and poll keys (`deletePartyData` in `parties.js`); the `dnd-scheduler.folds` key is not party data and stays. Switching parties reloads that party's keys; the other parties' data stays untouched in `localStorage`.
 
 The poll itself also travels in the poll link (URL hash), and players' replies live in the reply codes they send back via WhatsApp. Neither passes through a server or database. The voting page has no storage of its own.
 
@@ -69,6 +70,6 @@ See [Building Block View](05-building-block-view.md) for the modules.
 | -------------- | ------------------- |
 | `index.html`, `poll.html`, `src/*.js`, `src/style.css`, `vite.config.js` | Source on developer machine and in the repo; built by Vite locally or by GitHub Actions into `dist/` |
 | `public/` static assets | Copied to `dist/` |
-| `main.js`, `roster.js`, `dates.js`, `chat.js`, `reader.js`, `availability.js`, `availability-ui.js`, `parties.js`, `poll.js`, `poll-ui.js`, `decor.js` | DM's browser (client-side only) |
+| `main.js`, `roster.js`, `dates.js`, `chat.js`, `reader.js`, `availability.js`, `availability-ui.js`, `parties.js`, `poll.js`, `poll-ui.js`, `resolution.js`, `resolution-ui.js`, `decor.js` | DM's browser (client-side only) |
 | `poll-page.js` (with `poll.js`, `dates.js`) | Player's browser, served as `poll.html` |
-| Party list, and per-party roster, availability and poll data | DM's browser `localStorage` |
+| Party list, per-party roster, availability and poll data, and the folded-section state | DM's browser `localStorage` |

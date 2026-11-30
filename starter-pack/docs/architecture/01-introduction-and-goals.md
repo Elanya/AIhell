@@ -2,19 +2,19 @@
 
 ## Requirements Overview
 
-The D&D Session Scheduler helps a Dungeon Master (DM) turn the availability chatter in a WhatsApp group into a confirmed session date, without manual spreadsheet work. It is a browser-only app for one DM: the DM pastes chat text, the app reads it, and the DM checks and corrects the result. The DM then picks candidate dates, shares a poll link in WhatsApp, and pastes back the reply codes the players send.
+The D&D Session Scheduler helps a Dungeon Master (DM) turn the availability chatter in a WhatsApp group into a confirmed session date, without manual spreadsheet work. It is a browser-only app for one DM: the DM pastes chat text, the app reads it, and the DM checks and corrects the result. The DM then picks candidate dates, shares a poll link in WhatsApp, and pastes back the reply codes the players send. A resolution combines the poll votes with the chat availability to show which dates are playable.
 
-Source: [story map](../product/story-map.md) (stories 001-015). Three specs cover the implemented part. The group vote is the app's own date poll: the poll lives in a link, the replies live in short codes sent via WhatsApp, and there is no server or database. An earlier plan to use Datumprikker.nl (spec 003) was dropped on 2026-11-30 and is superseded by spec 004.
+Source: [story map](../product/story-map.md) (stories 001-015). Three specs cover the implemented part (001, 002, 004). The group vote is the app's own date poll: the poll lives in a link, the replies live in short codes sent via WhatsApp, and there is no server or database. An earlier plan to use Datumprikker.nl (spec 003) was dropped on 2026-11-30 and is superseded by spec 004.
 
 | Activity                      | Stories  | Spec                                                          | Status                    |
 | ----------------------------- | -------- | ------------------------------------------------------------- | ------------------------- |
 | Manage the player roster (incl. several parties) | 001, 002, 015 | [001 Player Roster](../specs/001-player-roster.md)  | Implemented               |
 | Import WhatsApp availability  | 003-005  | [002 WhatsApp Availability Import](../specs/002-whatsapp-availability-import.md) | Implemented |
-| Prepare the poll              | 007, 008 | [004 Date Poll](../specs/004-date-poll.md)                    | Implemented (first version); story 006 (rank dates) dropped |
+| Prepare the poll              | 006-008  | [004 Date Poll](../specs/004-date-poll.md)                    | Implemented (first version); story 006 is now the resolution |
 | Read the poll results         | 009-012  | [004 Date Poll](../specs/004-date-poll.md)                    | Implemented (first version) |
 | Pick and announce the date    | 013-014  | None yet                                                      | Planned, no spec, no code |
 
-Spec 003 ([Datumprikker Results Import](../specs/003-datumprikker-results-import.md)) is superseded by spec 004 and was never built.
+Spec 003 ([Datumprikker Results Import](../specs/003-datumprikker-results-import.md)) is superseded by spec 004 and was never built. Spec 004 covers stories 006-012.
 
 Key functions in the current build:
 
@@ -23,9 +23,11 @@ Key functions in the current build:
 - **Import**: paste WhatsApp chat text (max 2,000 messages), split it into messages, match senders to roster players, and read availability statements in English and Dutch (specific dates, ranges, recurring weekdays, day/night blocks, tentative wording) within a 6-month planning window.
 - **Review and correct**: see what was extracted per player, resolve unmatched senders, dismiss unresolved notes, and edit, delete or add statements by hand. Corrections survive a re-paste.
 - **Date poll**: the DM adds up to 30 options (a date or a range with an optional weekday filter, day and/or night block) and copies a poll link. Players open the link on the standalone voting page, enter their name, vote yes, maybe or no on every option and copy a reply code. The DM pastes codes (or a whole chat) into the app, sees each player's votes per option, who has not replied, and can assign flagged names and change any vote. Names are matched exactly (full name), never guessed.
-- **Persistence**: parties, rosters, availability and polls are kept on the device between sessions.
+- **Resolution** (story 006): for each poll option and player the answer is the poll vote, else the WhatsApp availability for that date and block, else unknown. A date and block is *playable* when every essential player is a yes and the yes count reaches the minimum required, *possible* when it would be playable if every maybe and unknown became yes, and *blocked* otherwise, with reasons. A poll-versus-chat yes/no disagreement is flagged and the poll vote wins. The app also suggests dates not in the poll (tomorrow to the end of the 6-month window, from the chat only, at most 10) with an "Add to poll" button.
+- **Foldable sections**: Players, Session size, WhatsApp availability, Date poll and Resolution can be folded, with "Collapse all" and "Expand all". The folded state is remembered on the device, not per party.
+- **Persistence**: parties, rosters, availability, polls and the folded state are kept on the device between sessions.
 
-Not yet built: **pick and announce (013-014)** is not specced. Select the session date, check it is playable, and generate an announcement to paste into WhatsApp. The poll does not use the imported availability (story 006 was dropped): the DM picks the dates directly.
+Not yet built: **pick and announce (013-014)** is not specced. Select the session date, check it is playable, and generate an announcement to paste into WhatsApp. The poll's options are picked directly by the DM; the imported availability feeds the resolution and its suggestions, not the poll itself.
 
 ## Quality Goals
 

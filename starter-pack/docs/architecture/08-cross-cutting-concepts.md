@@ -18,7 +18,7 @@ Not yet documented here beyond the persisted shapes below. Four aggregates exist
 - No authentication, no server, no network calls at runtime. Chat text and everything extracted from it stay in the browser (NFR-002 in the specs).
 - **The poll link carries the poll in the URL hash** (`#<base64url JSON>`, `encodePoll`/`pollLink`). A hash is not sent to a server, and `poll-page.js` decodes it locally. The voting page has no roster, no storage and no network access; it only produces a reply code.
 - **Reply codes** have the form `DND1.<8-hex poll id>.<base64url JSON>` (name, answers, ISO time). The players send them through WhatsApp; the DM pastes them into the app. A code is **not signed**: the name is self-declared, so anyone with the link can send a code under another player's name. This is a known, accepted risk, mitigated only by the DM's review and corrections (see [Risks](11-risks-and-technical-debt.md)). Codes of other polls are ignored on import.
-- **HTML escaping:** pages are rendered with `innerHTML`, so all user-derived text (player names, chat text, senders, reasons, messages, names in reply codes) is escaped before insertion. The escaper (same character set: `& < > " '`) is defined separately in `main.js` (`escapeHtml`), `availability-ui.js`, `poll-ui.js` and `poll-page.js` (each `esc`). Four copies exist; there is no shared helper. This includes party names.
+- **HTML escaping:** pages are rendered with `innerHTML`, so all user-derived text (player names, chat text, senders, reasons, messages, names in reply codes) is escaped before insertion. The escaper (same character set: `& < > " '`) is defined separately in `main.js` (`escapeHtml`), `availability-ui.js`, `poll-ui.js`, `poll-page.js` and `resolution-ui.js` (each `esc`). Five copies exist; there is no shared helper. This includes party names.
 
 ## Persistence
 
@@ -30,6 +30,7 @@ Not yet documented here beyond the persisted shapes below. Four aggregates exist
 | `dnd-scheduler.roster.<partyId>` | `rosterKey(id)` in `roster.js` | That party's roster |
 | `dnd-scheduler.availability.<partyId>` | `availabilityKey(id)` in `availability.js` | That party's availability state |
 | `dnd-scheduler.poll.<partyId>` | `pollKey(id)` in `poll.js` | That party's date poll (options, replies, `seq`) |
+| `dnd-scheduler.folds` | `FOLD_KEY` in `main.js` | Which page sections are folded (device-wide, not per party; a missing entry means open) |
 
 - `load*` and `save*` helpers take the storage object as a parameter, so the logic modules never touch `window`. `loadRoster`/`saveRoster`, `loadAvailability`/`saveAvailability` and `loadPoll`/`savePoll` take a key. `main.js` obtains storage via `getStorage()`, which substitutes a throwing stub when the browser blocks `localStorage`. The voting page (`poll-page.js`) does not use storage.
 - **Validation on load (NFR-003):** `isValid` in each module checks structure and types (parties: 1 to 10 parties, string `id` and non-empty `name` of at most 50 characters, and `activeId` must refer to a listed party; roster: max 10 players, name length at most 50, role values, optional boolean `bribed`, integer `allowedMissing`; availability: array shapes, message state, statement status and coverage type, integer `seq`; poll: at most 30 options with valid ISO dates and blocks, replies with string fields, answers empty or yes/maybe/no, a known `state` and `origin`, integer `seq`). Missing key gives an empty state silently; unreadable, unparsable or invalid data gives an empty state plus an error message. An invalid party list gives one new party, "The party", plus an error message; the other keys of the earlier parties stay in storage unreferenced.
@@ -43,6 +44,23 @@ Not yet documented here beyond the persisted shapes below. Four aggregates exist
 ## State Handling
 
 Mutators in `roster.js`, `availability.js` and `poll.js` return new state and do not mutate their input (availability and poll use clones). Where nothing changes, `reconcile`, `rematch` and `syncPoll` return the same object, which `main.js` compares by identity to decide whether to save. `main.js` holds the current state (party list, open party's roster, availability and poll) in module variables and re-renders the whole page after each change. Parties follow the same style: functions in `parties.js` return `{ parties, error? }` and never change their input; poll mutators return `{ state, error? }`.
+
+## Resolution Rules
+
+`resolution.js` (pure, no DOM; see [Building Block View](05-building-block-view.md) and spec 004 story 006) combines the poll, the WhatsApp availability and the roster rules. It stores nothing: it is recomputed on every render.
+
+- **Answer precedence** per option and player (`answerFor`): the poll vote if the player voted; otherwise the WhatsApp availability winner for that date and block (available is yes, tentative is maybe, unavailable is no); otherwise unknown. A yes-versus-no disagreement between poll and chat is flagged as a conflict; the poll vote wins.
+- **Status of a date and block:**
+
+| Status | Rule |
+|---|---|
+| Playable | Every essential player (`isEssential`: essential role or beer bribe) says yes, and the number of yes is at least `minimumRequired(roster)` (roster size minus allowed-missing) |
+| Possible | Not playable, no essential player said no, and it would be playable if every maybe and unknown became yes |
+| Blocked | Otherwise, with reasons |
+
+- **Roster rules are reused, not copied:** essential status and the minimum come from `roster.js`, so a bribe or a changed tolerance changes the resolution at once.
+- `resolve` ranks the poll's own options (playable, possible, blocked). `suggest` proposes up to 10 dates not in the poll, from tomorrow to the end of the planning window, day and night, from the WhatsApp availability only (no essential player said no and enough players have not said no, because chat messages are mostly "can't" messages). `canAddToPoll` checks the 30-option limit.
+- Known behaviours: quiet dates (nobody said anything) can appear as "possible" suggestions when nobody posted positive messages; the chat reader attributes a "can't" only to the sender, so "Joe can't, Thorin neither" counts only Joe. "Add to poll" changes the poll id, so it asks for confirmation when replies exist (see [Risks](11-risks-and-technical-debt.md)).
 
 ## Error Handling and User Feedback
 
@@ -93,6 +111,7 @@ The UI text is English only, including the voting page. The availability reader 
 - **Light and dark** follow the browser setting through `@media (prefers-color-scheme: dark)` (parchment light theme, candlelit dark theme). There is no manual switch. The dark theme has not been viewed visually, and the poll section was not checked in dark mode.
 - **Margin art** (`decor.js`): original inline-SVG art (wizard, d20 and d6, dragon, knight), mounted once by `main.js` into `.decor` side columns. It is shown only at widths of 1180px and up, is `aria-hidden` and has `pointer-events: none`. Its colours come from `--d-*` CSS variables with a dark-mode set, so it follows the theme. No external images.
 - **Whole-page re-render:** the page is rebuilt with `innerHTML` after every change (see State Handling), so UI state that must survive (open forms, feedback) is kept in module variables.
+- **Collapsible sections:** Players, Session size, WhatsApp availability, Date poll and Resolution are native `<details class="fold">` elements rendered by `main.js`. Because the whole page is rebuilt after every change, the open/closed state is kept in the `folds` module variable and persisted under `dnd-scheduler.folds` (see Persistence); each render sets `open` from it, and a `toggle` listener updates it. "Collapse all" and "Expand all" buttons set every section. The section modules no longer emit their own `<h2>`.
 - **Confirm dialogs:** destructive actions ask first with `window.confirm`: deleting a party, removing a player, deleting a statement, and changing poll dates when replies exist.
 
 ## Logging and Monitoring
@@ -105,7 +124,7 @@ None at runtime. There are no environment-specific settings; limits (`MAX_PLAYER
 
 ## Testing
 
-No automated tests, test runner or linter exist. Logic was checked with throwaway Node scripts (about 33 checks for `poll.js`), and UI flows of specs 001 and 002 (parties, beer checkbox, days-of-the-week editor, note actions) were driven through headless Chrome via the DevTools protocol; none of these scripts are committed. The voting flow was not clicked through end to end in a browser. Dark mode, timing targets (NFR-001) and the reading-accuracy target are unverified.
+No automated tests, test runner or linter exist. Logic was checked with throwaway Node scripts (about 33 checks for `poll.js`, about 17 for `resolution.js`), the resolution was also checked with headless-browser screenshots, and UI flows of specs 001 and 002 (parties, beer checkbox, days-of-the-week editor, note actions) were driven through headless Chrome via the DevTools protocol; none of these scripts are committed. The voting flow and the resolution were not clicked through end to end in a real browser, and nobody has voted from a phone. Dark mode (including the poll, resolution and folded sections), timing targets (NFR-001) and the reading-accuracy target are unverified.
 
 ## Build and Deployment
 

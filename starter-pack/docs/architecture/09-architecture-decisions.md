@@ -18,6 +18,8 @@ Decisions below are evidenced by the code, the specs or the repo-root `CLAUDE.md
 | ADR-010 | System fonts only, no web font                                  | Accepted | 2026-11-30 (recorded) |
 | ADR-011 | Exact full-name matching for poll participants | Accepted (implemented in `poll.js`) | 2026-11-30 (recorded) |
 | ADR-012 | Own date poll: poll in a link, reply codes via WhatsApp, no server, standalone voting page on GitHub Pages | Accepted | 2026-11-30 |
+| ADR-013 | Resolution as a derived view, stored nowhere: poll vote beats chat availability; chat-only suggestions treat "nobody ruled it out" as workable | Accepted (implemented in `resolution.js`) | 2026-11-30 |
+| ADR-014 | Native `<details>` sections with the folded state remembered in `localStorage` | Accepted | 2026-11-30 |
 
 Dates are when the decision was written down here, not when it was taken (not recorded). Statuses reflect the code, except ADR-008 (never built, superseded) (the hosting part of ADR-012 is live). The specs themselves are Draft.
 
@@ -114,3 +116,27 @@ Dates are when the decision was written down here, not when it was taken (not re
   - The poll id is a hash of the options, so changing options drops replies of the old poll.
   - The flow was checked with throwaway Node scripts for `poll.js` only; the voting page was not clicked through end to end in a browser.
   - Why a link plus codes rather than other options: rationale not recorded. See [Deployment View](07-deployment-view.md) and [Runtime View](06-runtime-view.md).
+
+## ADR-013: Resolution as a derived view; poll vote over chat; chat-only suggestions
+
+- **Status:** Accepted. Implemented in `src/resolution.js` (pure) and `src/resolution-ui.js`. Covered by spec 004 as story 006 (FR-001, FR-002, FR-016 to FR-019, SC-001, SC-009); see [`../specs/004-date-poll.md`](../specs/004-date-poll.md).
+- **Context:** The DM needs to see which dates work, combining WhatsApp availability (spec 002) and poll votes (ADR-012). The DM's earlier idea of ranking dates from imported availability was dropped in favour of picking dates directly; the resolution checks those dates and also suggests others (spec 004, US-006).
+- **Decision:**
+  - The resolution is computed on every render from the roster, the availability and the poll, and is not stored anywhere (no storage key of its own; see ADR-002 and ADR-005). Exports include `answerFor`, `resolve` and `suggest`.
+  - Per option and player the answer is the poll vote if the player voted; otherwise the WhatsApp availability winner for that date and block (available is yes, tentative is maybe, unavailable is no); otherwise unknown. A yes-versus-no disagreement between poll and chat is flagged as a conflict, and the poll vote wins.
+  - A date and block is playable when every essential player (`isEssential`, ADR-009) is yes and the yes count reaches `minimumRequired(roster)`; possible when not playable, no essential player said no and it would be playable if every maybe and unknown became yes; otherwise blocked, with reasons.
+  - `suggest` proposes dates that are not in the poll, from tomorrow to the end of the 6-month window, day and night, from the chat availability only: no essential player said no and enough players have not said no. Sorted playable first, then fewest no, most yes, fewest unknown, earliest; limited to 10. Reason for treating "nobody ruled it out" as workable: chat messages are mostly "can't do" messages, so positive statements are rare. Why the poll vote wins over chat: rationale not recorded.
+- **Consequences:**
+  - Nothing to migrate or keep in sync; the view always reflects current data.
+  - Quiet dates (nobody said anything) can fill the suggestion list as "possible" when nobody has posted positive messages.
+  - The chat reader attributes a "can't" only to the sender, so "Joe can't, Thorin neither" counts only Joe.
+  - "Add to poll" changes the poll id (ADR-012) and removes existing replies, so the UI confirms first when replies exist.
+  - Checked with throwaway Node scripts (about 17 checks, not committed) and headless-browser screenshots; not clicked through in a real browser.
+  - Alternatives considered: rationale not recorded. See [Building Block View](05-building-block-view.md).
+
+## ADR-014: Native details elements, fold state kept in localStorage
+
+- **Status:** Accepted. Implemented in `src/main.js`.
+- **Context:** The page has five sections (Players, Session size, WhatsApp availability, Date poll, Resolution) and is fully re-rendered after every change (ADR-005), which would reset any open/closed state held only in the DOM.
+- **Decision:** Each section is a native `<details class="fold">` with a `data-fold` key. The open/closed state is stored in `dnd-scheduler.folds` (device-wide, not per party; a missing entry means open) and re-applied on each render. "Collapse all" and "Expand all" buttons set all sections. The section modules (`availability-ui.js`, `poll-ui.js`) no longer emit their own `<h2>`. The user asked for collapsible sections that remember their state; why native `<details>` over a scripted accordion: rationale not recorded.
+- **Consequences:** No toggle script is needed for opening and closing; only the state sync. One more storage key beyond ADR-002's per-party keys, and it is shared by all parties. Dark mode of the folded sections was not checked.

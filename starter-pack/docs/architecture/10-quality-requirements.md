@@ -32,12 +32,15 @@ Quality
     ├── Q-16 No pasted reply code silently lost
     ├── Q-17 Exact full-name matching only
     ├── Q-18 Voting page usable on a phone
-    └── Q-19 Poll capped at 30 options
+    ├── Q-19 Poll capped at 30 options
+    ├── Q-20 Resolution classifies dates correctly
+    ├── Q-21 Suggestions come from WhatsApp availability only
+    └── Q-22 Folded sections keep their state
 ```
 
 ## Quality Scenarios
 
-Verification status: **Enforced in code** means the rule exists in the source but no test or check covers it. **Checked ad hoc** means the author exercised it once: logic with throwaway Node scripts, UI flows (parties, beer checkbox, days-of-the-week editor, note actions) by driving headless Chrome through the DevTools protocol. Those scripts are not committed and cannot be rerun. **Stated only** means nobody has verified it. The repository has no test runner and no linter. The only workflow (`.github/workflows/deploy.yml`) builds and deploys; it runs no checks. So no scenario below is covered by a repeatable automated check. Dark mode (including the poll section), the timing targets (Q-07, Q-08), the 70% reading target (Q-06) and the voting flow end to end in a browser are unverified. The `poll.js` logic behind Q-15 to Q-19 was checked with about 33 throwaway Node checks that are not committed.
+Verification status: **Enforced in code** means the rule exists in the source but no test or check covers it. **Checked ad hoc** means the author exercised it once: logic with throwaway Node scripts, UI flows (parties, beer checkbox, days-of-the-week editor, note actions) by driving headless Chrome through the DevTools protocol. Those scripts are not committed and cannot be rerun. **Stated only** means nobody has verified it. The repository has no test runner and no linter. The only workflow (`.github/workflows/deploy.yml`) builds and deploys; it runs no checks. So no scenario below is covered by a repeatable automated check. Dark mode (including the poll section), the timing targets (Q-07, Q-08), the 70% reading target (Q-06) and the voting flow end to end in a browser are unverified. The `poll.js` logic behind Q-15 to Q-19 was checked with about 33 throwaway Node checks that are not committed. The `resolution.js` logic behind Q-20 and Q-21 was checked with about 17 throwaway Node checks (not committed) plus screenshots in a headless browser. The foldable sections (Q-22) were not clicked through.
 
 | ID   | Quality Goal | Scenario | Expected Response | Priority | Source | Verification |
 | ---- | ------------ | -------- | ----------------- | -------- | ------ | ------------ |
@@ -68,6 +71,16 @@ Verification status: **Enforced in code** means the rule exists in the source bu
 | Q-18 | Usability | A player opens the link on a phone. | The voting page works without sign-in, shows every option, and gives a copyable code only after every option has a vote. | Medium | 004 NFR-003, FR-005, FR-006, SC-003 | Stated only for the phone part: `poll.html` has a viewport meta tag and `style.css` has a narrow-width rule, but it was never opened on a phone or in a narrow window, and the voting flow was not clicked through end to end. |
 | Q-19 | Capacity | The DM adds a 31st option, or a range that would pass 30. | It is refused with a message. A link with more than 30 options is also rejected when decoded. | Medium | 004 FR-003, 9.2 | Enforced in code (`MAX_OPTIONS = 30` in `poll.js`, checked in `addOption`, `addRange`, `decodePoll` and `loadPoll`). Checked ad hoc in Node. |
 
+### Resolution and foldable sections (spec 004, implemented)
+
+The resolution (`resolution.js`, rendered by `resolution-ui.js`) combines poll votes and WhatsApp availability against the roster rules. Marking: **Verified** = exercised by the throwaway checks named above; **Stated only** = nobody has checked it.
+
+| ID   | Quality Goal | Scenario | Expected Response | Priority | Source | Verification |
+| ---- | ------------ | -------- | ----------------- | -------- | ------ | ------------ |
+| Q-20 | Correctness | The roster has essential players (marked or beer-bribed) and an allowed-missing setting. Poll votes and chat availability are mixed, including a yes against a no for the same player. | A date and block is playable only if every essential player is a yes and the yes count reaches roster size minus allowed-missing. It is possible if not playable, no essential player said no, and it would be playable with every maybe and unknown as yes. Otherwise it is blocked, with reasons. The poll vote wins over chat, and a yes-versus-no disagreement is flagged. Order: playable, possible, blocked. | High | 004 FR-001, FR-002, FR-016, FR-017, SC-001 | Verified (checked ad hoc): about 17 throwaway Node checks, not committed, so not repeatable. Also screenshots in a headless browser. Not clicked through in a real browser. Dark mode not checked. |
+| Q-21 | Correctness | The DM looks at suggestions for dates not in the poll. | At most 10 dates from tomorrow to the end of the 6-month window, day and night, from WhatsApp availability only, where no essential player said no and enough players have not said no. Playable first, then fewest no, most yes, fewest unknown, earliest. "Add to poll" confirms first if replies exist, because it changes the poll id and removes them. No suggestion can push the poll past 30 options (`canAddToPoll`). | High | 004 FR-018, FR-019, SC-009 | Verified (checked ad hoc) for the ordering and limit in Node, same 17 checks. The confirm and the removal of replies were not clicked through. Known behaviour: when nobody has posted positive messages, quiet dates can fill the list as "possible". |
+| Q-22 | Usability | The DM folds some of the five sections (Players, Session size, WhatsApp availability, Date poll, Resolution), changes something and reloads. | Each section keeps its open or closed state across the full re-render and a reload. A missing entry means open. "Collapse all" and "Expand all" work. | Low | Not in a spec | Stated only. Enforced in code: native `<details class="fold">` in `main.js`, state kept under `dnd-scheduler.folds` (device-wide, not per party). Not clicked through, no check run, dark mode not viewed. |
+
 ## Gaps
 
 - No scenario is verified by a committed, repeatable check. No test runner is set up.
@@ -79,4 +92,6 @@ Verification status: **Enforced in code** means the rule exists in the source bu
 - Date poll (Q-15 to Q-19): only the `poll.js` logic was checked (throwaway Node scripts, not committed). The voting page was never clicked through end to end, never tried on a phone, and the poll section was never viewed in dark mode.
 - Reply codes are not signed (Q-15): a name is self-declared, so a forged or mistaken code can only be caught by the DM.
 - The site is public on GitHub Pages and the voting page renders from a real poll link (checked in a headless browser, 2026-11-30). Nobody has yet voted end to end on a phone.
+- Resolution (Q-20, Q-21): logic checked once with throwaway scripts, not committed. Not clicked through in a real browser, dark mode of the poll, resolution and folded sections not checked. Known behaviours: the chat reader attributes a "can't" only to the sender ("Joe can't, Thorin neither" counts only Joe), and "Add to poll" or removing an option changes the poll id, which invalidates a shared link and removes replies (with a confirm).
+- Foldable sections (Q-22) are stated only.
 - Two tabs sharing one `localStorage` give last-write-wins (spec 001 EC-5). This is accepted behaviour, not a quality goal.

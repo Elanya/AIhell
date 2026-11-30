@@ -2,7 +2,7 @@
 
 All scenarios run in the browser with no network calls. The DM app is one page; the voting page (`poll.html`, Scenario 7) is a second, standalone page. `main.js` holds the state (`parties`, plus `roster`, `avail` and `poll` of the open party), and every change ends in a full re-render of the page. See the [Building Block View](05-building-block-view.md) for the modules and specs `../specs/001-player-roster.md`, `../specs/002-whatsapp-availability-import.md` and `../specs/004-date-poll.md` for the requirements.
 
-Storage keys used below: `dnd-scheduler.parties` (list of parties and the open one), `dnd-scheduler.roster.<partyId>` (`rosterKey`), `dnd-scheduler.availability.<partyId>` (`availabilityKey`) and `dnd-scheduler.poll.<partyId>` (`pollKey`).
+Storage keys used below: `dnd-scheduler.parties` (list of parties and the open one), `dnd-scheduler.roster.<partyId>` (`rosterKey`), `dnd-scheduler.availability.<partyId>` (`availabilityKey`) and `dnd-scheduler.poll.<partyId>` (`pollKey`). One more key, `dnd-scheduler.folds`, is device-wide and holds which sections are folded (Scenario 12).
 
 ## Scenario 1: Start-up and loading
 
@@ -205,6 +205,55 @@ sequenceDiagram
 3. When nothing changed `syncPoll` returns the same object and nothing is saved. Otherwise `commit()` saves the poll and the page re-renders.
 4. `loadActive()` runs the same `syncPoll` on start-up and when switching party, and saves if it changed anything.
 
+## Scenario 10: The resolution is computed on every render
+
+The "Resolution" section stores nothing. `render()` in `main.js` calls `renderResolution` with the current `roster`, `avail` and `poll`, so any change (a roster edit, a statement correction, a pasted chat, a reply code, a poll option) is reflected on the next render. Pure logic is in `resolution.js`, markup in `resolution-ui.js`.
+
+```mermaid
+sequenceDiagram
+    participant M as main.js
+    participant U as resolution-ui.js
+    participant X as resolution.js
+    participant A as availability.js
+    M->>U: renderResolution(container, roster, avail, poll)
+    alt roster has no players
+        U-->>M: "Add players to the roster first."
+    else
+        U->>X: resolve(roster, avail, poll, now)
+        X->>A: winners(avail, playerId, now), per player
+        X-->>U: needed + rows (playable, possible, blocked)
+        U->>X: suggest(roster, avail, poll, now, 10)
+        X-->>U: up to 10 dates that are not in the poll
+        U-->>M: HTML: rules, poll dates, suggestions
+    end
+```
+
+1. For every poll option and player, `answerFor` takes the poll vote if the player voted. Otherwise it takes the WhatsApp winner for that date and block (available is yes, tentative is maybe, unavailable is no), otherwise "unknown". A poll yes against a chat no (or the reverse) is marked as a conflict; the poll vote is used.
+2. `classify` gives each date and block a level. **Playable**: every essential player (`isEssential`, which includes the beer-bribed) is a yes and the yeses reach `minimumRequired(roster)`. **Possible**: not playable, no essential player said no, and it would be playable if all maybes and unknowns became yes. **Blocked**: otherwise, with reasons.
+3. `resolve` sorts the poll's own options playable, possible, blocked. Blocked rows are shown in a fold.
+4. `suggest` goes through every date from tomorrow to the end of the 6-month window, day and night, skips dates already in the poll, and counts only the WhatsApp availability (no poll votes). It keeps the non-blocked ones, sorts them playable first, then fewest no, most yes, fewest unknown, earliest, and returns at most 10.
+5. Dates are classified against the current time (`new Date()`) each render, so the result changes as days pass without any stored state.
+
+## Scenario 11: The DM adds a suggested date to the poll
+
+1. Each suggestion has an "Add to poll" button, disabled when `canAddToPoll` is false (30 options already).
+2. On click, `resolution-ui.js` reads the date and block from the row's `data-suggest` key. If the poll has replies, it asks `window.confirm`: adding a date makes a new poll and the replies so far are removed. Cancel changes nothing.
+3. `addOption(poll, date, block, now)` validates (inside the window, no duplicate, at most 30). On error nothing happens.
+4. `addOption` goes through the same path as Scenario 6: the options are sorted and the poll id (hash of the options) changes, so replies of the old poll id are dropped.
+5. `ctx.apply` is `applyPoll` in `main.js`: it saves under `dnd-scheduler.poll.<partyId>` and re-renders, so the date moves from the suggestions into the poll's dates and the Date poll section.
+6. A link that was already shared carries the old options and the old poll id. Reply codes made from it no longer match, and `importReplies` ignores them. The DM has to copy and share the new link.
+
+## Scenario 12: Folding a section and keeping it folded
+
+The page is redrawn with `innerHTML` after every change, which would normally reset every `<details>`. So the open or closed state is kept in `main.js` and in storage.
+
+1. At module load `main.js` reads `dnd-scheduler.folds` (a JSON object of section name to boolean; anything else, or a read error, gives `{}`). A missing entry means open.
+2. `render()` writes each section (`players`, `session`, `availability`, `poll`, `resolution`) as `<details class="fold" data-fold="...">` with `open` unless its entry is `false`.
+3. After the markup is set, `render()` adds a `toggle` listener to each fold. When the open state differs from the stored one it calls `setFolds({ ...folds, [key]: d.open })`, which saves the object under `dnd-scheduler.folds`. The listener runs when the browser opens or closes a fold and, because it only saves on a difference, not when `render()` creates a fold in its remembered state.
+4. The next re-render, for example after a roster change, builds the folds from `folds` again, so the section stays as the user left it. A reload does the same through step 1.
+5. "Collapse all" and "Expand all" set every key in `FOLDS` to false or true, save, and call `render()`.
+6. The fold state is the same for every party. If storage is blocked, the choice is kept in memory and lost on reload (the save error is swallowed, no message).
+
 ## Error/Edge Case Scenarios
 
 | Case | Handling |
@@ -220,4 +269,8 @@ sequenceDiagram
 | Poll link damaged | `decodePoll` returns null and the voting page shows "This link is not valid". |
 | Reply code unreadable, for another poll, or already read | Counted as invalid, ignored or skipped in the import summary. Nothing changes for them. |
 | Reply name matches no player or several | Flagged. The DM assigns or dismisses it (`assignReply`, `dismissReply`). |
+| No players on the roster | The Resolution section shows "Add players to the roster first." and `suggest` returns nothing. |
+| Poll is full (30 options) | "Add to poll" is disabled on suggestions and the section says the poll is full. |
+| "Add to poll" with replies present | The DM must confirm; adding changes the poll id and removes the replies. Cancel leaves the poll as it was. |
+| Stored folds invalid or storage blocked | Every section starts open. The choice is kept only until reload; no message is shown. |
 | Two tabs open | They share one localStorage and the last save wins (spec 001 EC-5). Not detected by the app. |
