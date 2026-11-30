@@ -378,10 +378,78 @@ button[data-action='cancel-edit']:hover {
 
 /* ---- Availability ---- */
 
-#availability {
-  margin-top: 44px;
+/* Sections fold away (native <details>); the open state is kept by main.js. */
+
+.fold {
+  margin-top: 28px;
+}
+
+.fold[data-fold='availability'],
+.fold[data-fold='poll'] {
   padding-top: 4px;
   border-top: 3px double var(--edge);
+}
+
+.fold > summary {
+  display: block;
+  margin: 8px 0 10px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid transparent;
+  border-image: linear-gradient(90deg, var(--gold-bright), transparent) 1;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::after {
+  content: '\25BE';
+  float: right;
+  color: var(--gold);
+  font-size: 1.5rem;
+  line-height: 1.9rem;
+  transition: transform 0.15s;
+}
+
+.fold:not([open]) > summary::after {
+  transform: rotate(-90deg);
+}
+
+.fold > summary:hover h2,
+.fold > summary:focus-visible h2 {
+  color: var(--crimson-hover);
+}
+
+.fold > summary:focus-visible {
+  outline: 3px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.fold > summary h2 {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-image: none;
+}
+
+.fold-body > h3:first-child {
+  margin-top: 8px;
+}
+
+.fold-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
+.fold-controls button {
+  padding: 2px 10px;
+  font-size: 0.85rem;
 }
 
 .player {

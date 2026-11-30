@@ -27,7 +27,7 @@ The git repo root is `my-project/` (the parent of this `starter-pack/` directory
 | `main.js` | Entry: state, persistence wiring, page render. |
 | `style.css` | Fantasy theme (parchment light, dungeon dark). |
 
-Data is saved in `localStorage`: `dnd-scheduler.parties` plus one roster key and one availability key per party (`dnd-scheduler.roster.<id>`, `dnd-scheduler.availability.<id>`). Domain logic modules are pure; mutators return new state. Dates are typed as dd-mm-yyyy and stored as yyyy-mm-dd.
+Data is saved in `localStorage`: `dnd-scheduler.parties` plus one roster, one availability and one poll key per party (`dnd-scheduler.roster.<id>`, `dnd-scheduler.availability.<id>`, `dnd-scheduler.poll.<id>`), and `dnd-scheduler.folds` for which page sections are folded away (device-wide, not per party). Domain logic modules are pure; mutators return new state. Dates are typed as dd-mm-yyyy and stored as yyyy-mm-dd.
 
 ### Status
 

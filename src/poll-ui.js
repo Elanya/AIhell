@@ -100,7 +100,6 @@ export function renderPoll(container, ctx) {
   const link = state.options.length > 0 ? pollLink(base, state.options) : ''
 
   container.innerHTML = `
-    <h2>Date poll</h2>
     <div role="status">${feedback.map((f) => `<p class="${f.kind}">${esc(f.text)}</p>`).join('')}</div>
     <form id="option-form" class="option-form">
       <label>Date <input type="date" name="date" value="${toISO(today)}" min="${toISO(today)}" /></label>

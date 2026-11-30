@@ -44,6 +44,29 @@ function getStorage() {
 
 const storage = getStorage()
 
+// Which sections are folded away. Remembered on this device so the choice survives the
+// full page redraw after every change and a reload. A missing entry means open.
+const FOLD_KEY = 'dnd-scheduler.folds'
+const FOLDS = ['players', 'session', 'availability', 'poll']
+let folds = (() => {
+  try {
+    const v = JSON.parse(storage.getItem(FOLD_KEY))
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {}
+  } catch {
+    return {}
+  }
+})()
+const isOpen = (key) => (folds[key] === false ? '' : 'open')
+
+function setFolds(next) {
+  folds = next
+  try {
+    storage.setItem(FOLD_KEY, JSON.stringify(folds))
+  } catch {
+    // the choice is only lost on reload when storage is blocked
+  }
+}
+
 const loadedParties = loadParties(storage)
 let parties = loadedParties.parties
 let message = loadedParties.error ? { kind: 'error', text: loadedParties.error } : null
@@ -192,6 +215,10 @@ function render() {
                <button type="button" data-action="party-rename" aria-label="Rename party ${escapeHtml(party.name)}">Rename</button>
              </h2>`
       }
+      <div class="fold-controls">
+        <button type="button" data-action="folds-collapse">Collapse all</button>
+        <button type="button" data-action="folds-expand">Expand all</button>
+      </div>
       <div id="message" role="status">${
         message ? `<p class="${message.kind}">${escapeHtml(message.text)}</p>` : ''
       }</div>
@@ -202,7 +229,7 @@ function render() {
         <button type="submit">Add player</button>
       </form>
 
-      <h2>Players (${count})</h2>
+      <details class="fold" data-fold="players" ${isOpen('players')}><summary><h2>Players (${count})</h2></summary><div class="fold-body">
       ${
         count === 0
           ? '<p class="empty">No players yet.</p>'
@@ -225,7 +252,9 @@ function render() {
               .join('')}</ul>`
       }
 
-      <h2>Session size</h2>
+      </div></details>
+
+      <details class="fold" data-fold="session" ${isOpen('session')}><summary><h2>Session size</h2></summary><div class="fold-body">
       <form id="missing-form">
         <label for="missing">Players allowed to be missing</label>
         <input id="missing" type="text" inputmode="numeric" value="${missing}" size="3" />
@@ -238,8 +267,11 @@ function render() {
           ? '<p class="warning">Warning: allowed missing is higher than the number of optional players.</p>'
           : ''
       }
-      <section id="availability"></section>
-      <section id="poll"></section>
+      </div></details>
+
+      <details class="fold" data-fold="availability" ${isOpen('availability')}><summary><h2>WhatsApp availability</h2></summary><div class="fold-body" id="availability"></div></details>
+
+      <details class="fold" data-fold="poll" ${isOpen('poll')}><summary><h2>Date poll</h2></summary><div class="fold-body" id="poll"></div></details>
     </main>
   `
 
@@ -255,6 +287,22 @@ function render() {
     state: poll,
     apply: applyPoll,
     rerender: render,
+  })
+
+  // ---- Folding sections ----
+  app.querySelectorAll('details.fold').forEach((d) => {
+    d.addEventListener('toggle', () => {
+      const key = d.dataset.fold
+      if ((folds[key] !== false) !== d.open) setFolds({ ...folds, [key]: d.open })
+    })
+  })
+  app.querySelector('[data-action="folds-collapse"]').addEventListener('click', () => {
+    setFolds(Object.fromEntries(FOLDS.map((k) => [k, false])))
+    render()
+  })
+  app.querySelector('[data-action="folds-expand"]').addEventListener('click', () => {
+    setFolds(Object.fromEntries(FOLDS.map((k) => [k, true])))
+    render()
   })
 
   // ---- Parties ----

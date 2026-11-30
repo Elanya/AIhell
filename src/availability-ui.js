@@ -174,7 +174,6 @@ export function renderAvailability(container, ctx) {
   ui.feedback = []
 
   container.innerHTML = `
-    <h2>WhatsApp availability</h2>
     <div role="status">${feedback.map((f) => `<p class="${f.kind}">${esc(f.text)}</p>`).join('')}</div>
     <form id="import-form">
       <label for="chat">Paste the group chat text</label>
